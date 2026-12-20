@@ -60,9 +60,21 @@ Atlas starts empty. Existing accounts and local MongoDB data are not automatical
 
 For phones with Advanced Protection, open the production site in Android Chrome and choose **Add to Home screen** from the browser menu. Select **Install** or **Create shortcut**. The web app uses the website's account and storage. Guest notes in the native app stay in that app.
 
-The signed v1.2 installer is available from **Mobile app -> Download Android APK** and /downloads/Bhagirathi.apk. It uses https://bhagirathi-api.onrender.com by default. Sign in with your website account from the sidebar or Profile. You can move guest notes into the account when prompted or keep them local. Check Backup & sync for the last sync time.
+The signed v1.3.0 installer is available from **Mobile app -> Download Android APK** and /downloads/Bhagirathi.apk. It uses https://bhagirathi-api.onrender.com by default. Sign in with your website account from the sidebar or Profile. You can move guest notes into the account when prompted or keep them local. Check Backup & sync for the last sync time.
 
-Use the original Windows build machine with JDK 21, Android SDK 36, build tools 36.0.0, Node 24 and the original %USERPROFILE%\.bhagirathi-signing files. Keep those files private with an encrypted backup. Never generate a replacement key for an existing app. In a fresh checkout install frontend dependencies with `npm.cmd --prefix frontend ci`. Increase versionCode and versionName in frontend/android/app/build.gradle, for example 3 -> 4 and 1.2 -> 1.3. Run from the project root in PowerShell
+### Automatic updates
+
+Users of v1.1 and v1.2 need to update once to v1.3.0. Keep the app installed to preserve local data. Export important guest notes before upgrading.
+
+Push compatible web changes to main. A successful production deployment on Vercel builds the website and a separate Android web bundle. Check https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/latest.json for the native version and ZIP checksum. Vercel previews do not publish to this address.
+
+The Android app checks on startup, when it returns to the foreground, when connectivity returns, and every 30 minutes while visible. A downloaded update activates on the next launch before the editor opens. The app confirms startup after local storage loads. The updater can roll back a failed startup. Offline users can continue on the installed version. Installed web apps use the browser service worker and may need all tabs closed before a waiting update activates.
+
+The production HTTPS domain controls what runs in the app. Keep ownership of that domain and restrict production deployments. The ZIP checksum verifies integrity, not publisher identity. Changing the update host requires a migration before giving up the old domain. The Render service bhagirathi-api.onrender.com explicitly trusts this website in Backend/src/app.js. Update that origin when moving the website.
+
+Changes to Android permissions, plugins, native code or the runtime need a new signed APK. Bump nativeVersion in frontend/src/update-version.js together with versionName in frontend/android/app/build.gradle and increment versionCode. Test with npm run build:web and npm run test:deploy. Only clients on the matching native version receive that bundle.
+
+Use the original Windows build machine with JDK 21, Android SDK 36, build tools 36.0.0, Node 24 and the original %USERPROFILE%\.bhagirathi-signing files. Keep those files private with an encrypted backup. Never generate a replacement key for an existing app. In a fresh checkout install frontend dependencies with `npm.cmd --prefix frontend ci`. Run from the project root in PowerShell
 
 When building from the extracted ZIP on the original computer, point PowerShell at the existing JDK before starting the build. The ZIP excludes the JDK and signing keys.
 
@@ -79,7 +91,7 @@ Get-FileHash mobile/release/Bhagirathi.apk
 Install and test on a phone before publishing. Commit the signed release and version change from the same checkout you pushed to GitHub.
 
 ~~~powershell
-git add mobile/release/Bhagirathi.apk frontend/android/app/build.gradle
+git add mobile/release/Bhagirathi.apk frontend/android/app/build.gradle frontend/src/update-version.js
 git commit -m "Connect Android release to production API"
 git push
 ~~~

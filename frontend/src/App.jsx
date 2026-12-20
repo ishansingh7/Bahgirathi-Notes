@@ -28,6 +28,7 @@ import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
 import Welcome from './Welcome'
+import { checkForUpdates } from './updates'
 import { blank, uuid, now } from './local'
 import { fileStore, checksum } from './storage'
 import { useNotes, start, save, sync, download, report } from './sync'
@@ -525,6 +526,9 @@ export default function App() {
   const [editing, edit] = useState(null)
   const { rows, settings, queue, message, ready, busy } = useNotes()
   useEffect(start, [])
+  useEffect(() => {
+    if (ready) return checkForUpdates()
+  }, [ready])
   const preference = rows.find(
     (r) => r.type === 'setting' && r.data.title === 'Appearance',
   )

@@ -2,6 +2,22 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
+import { nativeVersion } from '../frontend/src/update-version.js'
+
+test('the published update matches the native build and checksum', async () => {
+  const dir = 'frontend/dist/mobile-updates/'
+  const release = JSON.parse(await readFile(dir + 'latest.json'))
+  const gradle = await readFile('frontend/android/app/build.gradle', 'utf8')
+  assert.equal(release.nativeVersion, nativeVersion)
+  assert.ok(gradle.includes('versionName "' + nativeVersion + '"'))
+  const zip = await readFile(dir + release.checksum + '.zip')
+  assert.equal(createHash('sha256').update(zip).digest('hex'), release.checksum)
+  const { unzipSync } = createRequire(new URL('../frontend/package.json', import.meta.url))('fflate')
+  const files = unzipSync(zip)
+  assert.deepEqual(Buffer.from(files['index.html']), await readFile('frontend/dist-mobile/index.html'))
+  assert.ok(Object.keys(files).every(f => f === 'index.html' || f.startsWith('assets/')))
+})
 
 const require = createRequire(
   new URL('../Backend/package.json', import.meta.url),
@@ -58,12 +74,13 @@ test('the website ships the signed installer outside the offline cache', async (
 
 test('Render accepts the configured website and Android, and rejects other origins', async () => {
   process.env.RENDER = 'true'
+  process.env.RENDER_EXTERNAL_HOSTNAME = 'bhagirathi-api.onrender.com'
   process.env.NODE_ENV = 'production'
   process.env.APP_ORIGIN = 'https://notes.vercel.app, https://localhost'
   const app = require('./src/app')
   const request = require('supertest')(app)
   for (const route of ['login', 'register']) {
-    for (const origin of ['https://notes.vercel.app', 'https://localhost']) {
+    for (const origin of ['https://notes.vercel.app', 'https://localhost', 'https://bahgirathi-notes-4fc9-chi.vercel.app']) {
       // Empty credentials should reach form validation without touching MongoDB.
       await request.post('/api/auth/' + route).set('Origin', origin).send({}).expect(400)
     }

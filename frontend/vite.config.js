@@ -12,7 +12,7 @@ export default defineConfig(({ mode }) => {
     )
   }
   const origin = mobile
-    ? loadEnv(mode, process.cwd()).VITE_API_ORIGIN?.trim() ||
+    ? (process.env.VERCEL !== '1' && loadEnv(mode, process.cwd()).VITE_API_ORIGIN?.trim()) ||
       'https://bhagirathi-api.onrender.com'
     : ''
   if (
@@ -73,7 +73,7 @@ export default defineConfig(({ mode }) => {
           },
           workbox: {
             globPatterns: ['**/*.{html,css,js,png,woff2}'],
-            navigateFallbackDenylist: [/^\/api/, /^\/downloads\//],
+            navigateFallbackDenylist: [/^\/api/, /^\/downloads\//, /^\/mobile-updates\//],
           },
         }),
     ],

@@ -14,6 +14,10 @@ const {
 } = require('./models')
 const { id } = require('./middleware/validationMiddleware')
 const origins = process.env.APP_ORIGIN.split(',').map((s) => s.trim())
+// Only this project's Render service should trust its production website.
+if (process.env.RENDER_EXTERNAL_HOSTNAME === 'bhagirathi-api.onrender.com') {
+  origins.push('https://bahgirathi-notes-4fc9-chi.vercel.app')
+}
 app.disable('x-powered-by')
 // Trust only the nearest Render proxy, never arbitrary forwarded chains.
 if (process.env.RENDER === 'true') app.set('trust proxy', 1)

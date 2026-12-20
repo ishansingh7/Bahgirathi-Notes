@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:updates": "vite build --mode mobile && node package-update.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "node --test",
@@ -17,6 +18,7 @@
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.6",
+    "@capgo/capacitor-updater": "8.54.7",
     "@fontsource/great-vibes": "^5.3.1",
     "dexie": "^4.4.7",
     "lucide-react": "^1.94.0",
@@ -31,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "fake-indexeddb": "^6.2.9",
+    "fflate": "0.8.4",
     "oxlint": "^1.97.0",
     "prettier": "^3.10.3",
     "vite": "^8.4.3",

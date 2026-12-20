@@ -1,1 +1,16 @@
-﻿{"appId":"app.bhagirathi.notes","appName":"Bhagirathi","webDir":"dist-mobile"}
+{
+  "appId": "app.bhagirathi.notes",
+  "appName": "Bhagirathi",
+  "webDir": "dist-mobile",
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false,
+      "statsUrl": "",
+      "updateUrl": "",
+      "channelUrl": "",
+      "appReadyTimeout": 30000,
+      "resetWhenUpdate": true,
+      "shakeMenu": false
+    }
+  }
+}

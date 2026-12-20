@@ -22,6 +22,13 @@ export const config = {
   rewrites: apiRewrites(origin),
   headers: [
     {
+      source: '/mobile-updates/:path*',
+      headers: [
+        { key: 'Access-Control-Allow-Origin', value: 'https://localhost' },
+        { key: 'Cache-Control', value: 'no-store' },
+      ],
+    },
+    {
       source: '/downloads/Bhagirathi.apk',
       headers: [
         {

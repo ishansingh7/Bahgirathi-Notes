@@ -5,7 +5,7 @@
   "engines": { "node": "24.x" },
   "scripts": {
     "dev": "node dev.mjs",
-    "build:web": "npm --prefix frontend run build",
+    "build:web": "npm --prefix frontend run build && npm --prefix frontend run build:updates",
     "build:mobile": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File mobile/build.ps1",
     "build": "npm run build:web",
     "build:all": "npm run build:mobile && npm run build:web",
