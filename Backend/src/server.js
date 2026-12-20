@@ -127,17 +127,8 @@ start()
         : 'Port ' +
             (process.env.PORT || 4000) +
             ' is in use. Stop the other server or change PORT.'
-    if (err.name.includes('Mongo') && process.env.MONGODB_URI?.includes('.mongodb.net')) {
-      const servers = err.reason?.servers
-      const errors = [err, ...(servers instanceof Map
-        ? Array.from(servers.values(), (server) => server.error)
-        : [])]
-      const codes = errors.flatMap((error) => [error?.code, error?.cause?.code])
-      if (codes.includes('ERR_SSL_TLSV1_ALERT_INTERNAL_ERROR'))
-        return 'MongoDB Atlas TLS handshake failed before authentication. Check the project IP access list for this machine’s public IP, cluster status and network TLS filtering.'
-      if (codes.includes(18) || (err.code === 8000 && /auth/i.test(err.message)))
-        return 'MongoDB Atlas authentication failed. Check the database user and URL-encoded password in MONGODB_URI.'
-    }
+    const diagnostic = require('./config/databaseError')(err)
+    if (diagnostic) return diagnostic
     if (err.name.includes('Mongo'))
       return 'MongoDB connection failed. Check database availability, credentials and replica set configuration.'
     return (
