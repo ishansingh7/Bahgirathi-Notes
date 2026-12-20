@@ -29,11 +29,19 @@ function web(owner) {
   )
   return { db, run: (fn) => db.transaction('rw', names, () => fn(tables)) }
 }
-let connection
-async function sqlite(owner) {
+let connectionReady
+async function initSQLite() {
   const { SQLiteConnection, CapacitorSQLite } =
     await import('@capacitor-community/sqlite')
-  connection ??= new SQLiteConnection(CapacitorSQLite)
+  const connection = new SQLiteConnection(CapacitorSQLite)
+  // A WebView reload resets the JS connection map, but Android can retain
+  // handles from the previous session. Reconcile once before opening any DB.
+  await connection.checkConnectionsConsistency()
+  return connection
+}
+async function sqlite(owner) {
+  connectionReady ??= initSQLite()
+  const connection = await connectionReady
   const db = await connection.createConnection(
     'Bhagirathi' + owner,
     false,

@@ -2,6 +2,7 @@
 import { preview } from 'vite'
 import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
+import { checkAndroid } from './android.mjs'
 const require = createRequire(
   new URL('../../Backend/package.json', import.meta.url),
 )
@@ -10,7 +11,7 @@ process.env.MONGOMS_DOWNLOAD_DIR ??= require('path').resolve(
 )
 const url = 'http://127.0.0.1:4298'
 Object.assign(process.env, {
-  APP_ORIGIN: url,
+  APP_ORIGIN: url + ',http://127.0.0.1:4322',
   NODE_ENV: 'test',
   JWT_SECRET: randomUUID(),
 })
@@ -169,6 +170,7 @@ try {
   await page.getByText('Browse', { exact: true }).waitFor()
   expect(missingImageResponses).toBe(1)
   expect(recoveredUploads).toBe(1)
+  await checkAndroid(browser, server.address().port, credentials)
   const second = await browser.newPage({
     viewport: { width: 390, height: 844 },
   })

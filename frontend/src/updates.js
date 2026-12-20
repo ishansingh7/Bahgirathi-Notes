@@ -17,7 +17,7 @@ export async function activate(updater, storage) {
 }
 
 export async function stage(updater, storage, request) {
-  if (storage.getItem(staged)) return
+  const pending = JSON.parse(storage.getItem(staged) || 'null')
   const response = await request(source + 'latest.json', {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
   })
@@ -27,11 +27,17 @@ export async function stage(updater, storage, request) {
   if (release.nativeVersion !== nativeVersion || typeof checksum !== 'string' ||
       !/^[a-f0-9]{64}$/.test(checksum)) return
   const version = nativeVersion + '-web.' + checksum
+  if (pending?.version === version) return
   const { bundle } = await updater.current()
-  if (bundle.version === version || storage.getItem(attempted) === version) return
+  if (bundle.version === version || storage.getItem(attempted) === version) {
+    if (pending) storage.removeItem(staged)
+    return
+  }
   const result = await updater.download({ url: source + checksum + '.zip', version, checksum })
   if (result.checksum !== checksum || result.version !== version) return
   storage.setItem(staged, JSON.stringify({ id: result.id, version }))
+  if (pending && pending.id !== result.id && pending.id !== bundle.id)
+    await updater.delete({ id: pending.id }).catch(() => {})
   return version
 }
 

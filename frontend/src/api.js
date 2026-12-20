@@ -7,17 +7,19 @@ localStorage.setItem('device', deviceId)
 window.addEventListener('storage', (e) => {
   if (e.key === 'account' || !e.key) location.reload()
 })
-async function secure() {
-  return (await import('@aparajita/capacitor-secure-storage')).SecureStorage
-}
+// Resolve the module, never the Capacitor proxy. The proxy synthesizes a
+// "then" method, so returning it from an async function stalls the caller.
+const secureModule = () => import('@aparajita/capacitor-secure-storage')
 async function credentials() {
-  return native ? { refresh: await (await secure()).get('refresh') } : {}
+  if (!native) return {}
+  const { SecureStorage } = await secureModule()
+  return { refresh: await SecureStorage.get('refresh') }
 }
 async function accept(result, signal) {
   if (native) {
-    const store = await secure()
+    const { SecureStorage } = await secureModule()
     if (signal?.aborted) throw signal.reason
-    await store.set('refresh', result.refresh)
+    await SecureStorage.set('refresh', result.refresh)
     if (signal?.aborted) throw signal.reason
   }
   access = result.access
@@ -25,7 +27,7 @@ async function accept(result, signal) {
 let warming
 export function prepareLogin() {
   if (!navigator.onLine || warming) return
-  if (native) secure().catch(() => {})
+  if (native) secureModule().catch(() => {})
   warming = fetch(base + 'health', {
     credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(12000),
   }).catch(() => {}).finally(() => { warming = undefined })
@@ -53,6 +55,8 @@ export async function login(username, password, onLogin, { signal, onVerified } 
       ])
     } catch {
       session.abort()
+      // Revoke the new session if the device could not persist it.
+      void api('auth/logout', { refresh: result.refresh }).catch(() => {})
       throw Error('Could not save your session securely. Reopen Bhagirathi and try again.')
     } finally {
       clearTimeout(timer)
@@ -78,7 +82,10 @@ export async function login(username, password, onLogin, { signal, onVerified } 
 }
 export async function logout(deleted = false) {
   if (!deleted) await api('auth/logout', await credentials())
-  if (native) await (await secure()).remove('refresh')
+  if (native) {
+    const { SecureStorage } = await secureModule()
+    await SecureStorage.remove('refresh')
+  }
   localStorage.removeItem('account')
   localStorage.removeItem('username:' + owner)
   localStorage.removeItem('fullName:' + owner)

@@ -25,6 +25,16 @@ const checksum = 'a'.repeat(64)
 const respond = (release = { nativeVersion, checksum }) =>
   async () => ({ ok: true, json: async () => release })
 
+test('a newer verified deployment replaces an older pending update', async () => {
+  const { storage, events, updater } = fixture()
+  await stage(updater, storage, respond())
+  updater.download = async options => ({ ...options, id: 'newest' })
+  updater.delete = async ({ id }) => events.push('removed ' + id)
+  await stage(updater, storage, respond({ nativeVersion, checksum: 'c'.repeat(64) }))
+  await activate(updater, storage)
+  assert.deepEqual(events.slice(1), ['removed pending', 'newest'])
+})
+
 test('Update now restarts only for the verified Android package still on disk', async (t) => {
   const { storage, events, updater } = fixture()
   const version = await stage(updater, storage, respond())

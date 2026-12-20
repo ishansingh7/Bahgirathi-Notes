@@ -1,0 +1,130 @@
+import { DatabaseSync } from 'node:sqlite'
+import { expect } from '@playwright/test'
+import { preview } from 'vite'
+
+// Run the actual mobile build and Capacitor JS proxies. Only the Android
+// bridge is simulated. Sessions and SQLite files survive WebView reloads.
+export async function checkAndroid(browser, apiPort, credentials) {
+  const host = 'http://127.0.0.1:4322'
+  const mobile = await preview({
+    mode: 'mobile',
+    preview: {
+      host: '127.0.0.1', port: 4322, strictPort: true,
+      proxy: { '/api': 'http://127.0.0.1:' + apiPort },
+    },
+  })
+  const page = await browser.newPage({ viewport: { width: 360, height: 800 } })
+  const stores = new Map()
+  const handles = new Set()
+  const secure = new Map()
+  const files = new Map()
+  const errors = []
+  page.on('pageerror', error => errors.push(error))
+  const click = name => page.getByRole('button', { name, exact: true }).click()
+  page.setDefaultTimeout(15000)
+  try {
+    await page.exposeFunction('bridgeCall', (plugin, method, opts = {}) => {
+      if (plugin === 'CapacitorUpdater') {
+        if (method === 'getBuiltinVersion') return { version: '1.3.0' }
+        if (method === 'notifyAppReady') return {}
+      }
+      if (plugin === 'SecureStorage') {
+        const key = opts.prefixedKey
+        if (method === 'internalSetItem') { secure.set(key, opts.data); return }
+        if (method === 'internalGetItem') return { data: secure.get(key) ?? null }
+        if (method === 'internalRemoveItem') return { success: secure.delete(key) }
+      }
+      if (plugin === 'Filesystem') {
+        if (method === 'writeFile') { files.set(opts.path, opts.data); return {} }
+        if (method === 'readFile' && files.has(opts.path)) return { data: files.get(opts.path) }
+      }
+      if (plugin === 'CapacitorSQLite') {
+        const name = opts.database
+        const db = stores.get(name)
+        switch (method) {
+          case 'checkConnectionsConsistency':
+            handles.clear()
+            return { result: false }
+          case 'createConnection':
+            if (handles.has(name)) throw Error('Duplicate connection')
+            handles.add(name)
+            if (!db) stores.set(name, new DatabaseSync(':memory:'))
+            return
+          case 'open': return
+          case 'execute': return db.exec(opts.statements)
+          case 'query': return { values: db.prepare(opts.statement).all(...opts.values) }
+          case 'run': return db.prepare(opts.statement).run(...opts.values)
+          case 'beginTransaction': return db.exec('BEGIN')
+          case 'commitTransaction': return db.exec('COMMIT')
+          case 'rollbackTransaction': return db.exec('ROLLBACK')
+        }
+      }
+      throw Error('Unavailable test bridge operation ' + plugin + '.' + method)
+    })
+    await page.addInitScript(() => {
+      window.androidBridge = {}
+      const plugins = {
+        SecureStorage: 'internalSetItem internalGetItem internalRemoveItem',
+        CapacitorUpdater: 'getBuiltinVersion notifyAppReady',
+        CapacitorSQLite: 'checkConnectionsConsistency createConnection open execute query run beginTransaction commitTransaction rollbackTransaction',
+        Filesystem: 'readFile writeFile',
+      }
+      window.Capacitor = {
+        PluginHeaders: Object.entries(plugins).map(([name, methods]) => ({
+          name, methods: methods.split(' ').map(name => ({ name, rtype: 'promise' })),
+        })),
+        nativePromise: window.bridgeCall,
+      }
+      const fetch = window.fetch.bind(window)
+      window.fetch = (url, options) => {
+        const target = new URL(url, location.href)
+        if (target.pathname.startsWith('/api/')) return fetch(target.pathname + target.search, options)
+        if (target.pathname.endsWith('/latest.json')) return Promise.resolve(new Response(null, { status: 404 }))
+        if (target.origin === location.origin || target.protocol === 'data:') return fetch(url, options)
+        throw Error('Unexpected external request')
+      }
+    })
+    await page.goto(host)
+    await click('Skip for now')
+    await click('Profile')
+    await credentials(page)
+    await click('Sign in')
+    await expect(page.getByRole('dialog')).toContainText('Sample User', { timeout: 10000 })
+    await click('Skip for now')
+    await page.getByText('Offline edit').waitFor()
+    expect(secure.size).toBe(1)
+    const [first] = secure.values()
+    expect(await page.evaluate(() => localStorage.getItem('refresh'))).toBeNull()
+    await page.reload()
+    await page.getByText('Offline edit').waitFor()
+    await click('Profile')
+    await page.getByText('Browse', { exact: true }).waitFor()
+    expect([...secure.values()][0] !== first).toBe(true)
+    await Promise.all([page.waitForEvent('load'), click('Sign out')])
+    await page.getByText('Create a note').waitFor()
+    expect(secure.size).toBe(0)
+    await click('Profile')
+    await click('Create account')
+    await page.getByPlaceholder('Full name').fill('Android Test')
+    await credentials(page, 'android_test')
+    await page.getByPlaceholder('Recovery answer').fill('Test answer')
+    await click('Create account')
+    await expect(page.getByRole('dialog')).toContainText('Android Test', { timeout: 10000 })
+    await click('Skip for now')
+    await expect(page.locator('.card')).toHaveCount(0)
+    await click('Create a note')
+    await page.getByLabel('Note title').fill('Phone backup')
+    await page.getByLabel('Note text').fill('Saved on the phone')
+    await click('Save note')
+    await page.locator('.card').getByText('synced').waitFor()
+    await click('Profile')
+    await click('Create snapshot')
+    await page.getByText('Browse', { exact: true }).waitFor()
+    expect(errors).toEqual([])
+    console.log('PASS Android bridge registration, sign-in, web notes, SQLite reopen, session refresh, snapshots and sign-out')
+  } finally {
+    await page.close()
+    for (const db of stores.values()) db.close()
+    await mobile.close()
+  }
+}
