@@ -9,12 +9,17 @@ if (
   throw new Error('Set RENDER_API_ORIGIN to the HTTPS Render URL without /api.')
 }
 
+// Keep the whole rule dynamic so import-time parsing cannot pick up only source.
+function apiRewrites(apiOrigin: string) {
+  return [{ source: '/api/:path*', destination: apiOrigin + '/api/:path*' }]
+}
+
 export const config = {
   framework: null,
   installCommand: 'npm ci --prefix frontend --include=dev',
   buildCommand: 'npm run build:web',
   outputDirectory: 'frontend/dist',
-  rewrites: [{ source: '/api/:path*', destination: origin + '/api/:path*' }],
+  rewrites: apiRewrites(origin),
   headers: [
     {
       source: '/downloads/Bhagirathi.apk',
