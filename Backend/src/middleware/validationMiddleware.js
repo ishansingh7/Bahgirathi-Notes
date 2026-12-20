@@ -7,16 +7,20 @@ const file = z.object({
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
   fileSize: z.number().int().positive().max(12582912),
 })
+const ink = z.enum([
+  'ink', 'berry', 'ocean', 'forest', 'plum', 'umber', 'crimson',
+  'coralInk', 'rust', 'amber', 'oliveInk', 'moss', 'jade', 'teal',
+  'cyan', 'cobalt', 'navy', 'violet', 'magenta', 'cocoa', 'slate',
+])
 const data = z
   .object({
     title: z.string().max(300),
     content: z.string().max(200000),
     contentType: z.enum(['text', 'checklist']).optional(),
     color: z.string().max(24).optional(),
-    textColor: z
-      .enum(['ink', 'berry', 'ocean', 'forest', 'plum', 'umber',
-        'crimson', 'coralInk', 'rust', 'amber', 'oliveInk', 'moss', 'jade', 'teal', 'cyan', 'cobalt', 'navy', 'violet', 'magenta', 'cocoa', 'slate'])
-      .optional(),
+    textColor: ink.optional(),
+    titleColor: ink.nullable().optional(),
+    titleSize: z.number().int().min(16).max(48).nullable().optional(),
     backgroundChecksum: file.shape.checksum.nullable().optional(),
     photoOpacity: z.number().int().min(5).max(65).optional(),
     fontSize: z.number().int().min(12).max(36).optional(),

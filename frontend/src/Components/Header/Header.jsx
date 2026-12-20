@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef } from 'react'
-import { CircleUserRound, LayoutGrid, Menu, RefreshCw, Search, Moon, Sun, X } from 'lucide-react'
+import { CircleUserRound, LayoutGrid, List, Menu, RefreshCw, Search, Moon, Sun, X } from 'lucide-react'
 import logo from '../../assets/logo.png'
 import './Header.css'
 
@@ -37,7 +37,7 @@ function Header({
       </div>
 
       <div className="search-bar" role="search">
-        <Search size={19} aria-hidden="true" />
+        <Search size={16} aria-hidden="true" />
         <input
           ref={searchInput}
           aria-label="Search notes"
@@ -68,10 +68,16 @@ function Header({
             onClick={onRefresh}>
             <RefreshCw size={20} />
           </button>
-          <button className="icon-btn" aria-label="Grid view" aria-pressed={gridView}
-            title="Grid view" onClick={() => setGridView(!gridView)}>
-            <LayoutGrid size={20} />
-          </button>
+          <div className="view-switch" role="group" aria-label="Note layout">
+            <button className="icon-btn" aria-label="Grid view" aria-pressed={gridView}
+              title="Grid view" onClick={() => !gridView && setGridView(true)}>
+              <LayoutGrid size={18} />
+            </button>
+            <button className="icon-btn" aria-label="List view" aria-pressed={!gridView}
+              title="List view" onClick={() => gridView && setGridView(false)}>
+              <List size={19} />
+            </button>
+          </div>
         </div>
 
         <div className="header-right">

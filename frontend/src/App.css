@@ -345,6 +345,7 @@ p {
 }
 .workspace button.open {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-content: start;
   text-align: left;
   width: 100%;
@@ -354,8 +355,8 @@ p {
   font-weight: 400;
 }
 .workspace .card .open strong {
-  color: var(--note-text);
-  font-size: calc(var(--note-size) + 5px);
+  color: var(--title-color);
+  font-size: var(--title-size, calc(var(--note-size) + 5px));
   overflow-wrap: anywhere;
 }
 .workspace .card .open span,
@@ -528,6 +529,39 @@ p {
   }
   main {
     padding: 24px 15px;
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 10px;
+  }
+  .cards .card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 12px 10px 8px;
+    border-radius: 14px;
+  }
+  .cards .card .line {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-top: auto;
+    padding-top: 6px;
+    gap: 0;
+  }
+  .cards .card .line small {
+    grid-column: 1 / -1;
+    padding-bottom: 3px;
+  }
+  .cards .card .line button {
+    padding: 9px 0;
+  }
+  .cards .open strong {
+    line-height: 1.2;
+    margin-bottom: 5px;
+  }
+  .list .open span {
+    -webkit-line-clamp: 3;
   }
   h1 {
     font-size: 27px;

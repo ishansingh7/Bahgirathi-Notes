@@ -81,10 +81,14 @@ try {
   await click(page, 'Create a note')
   await checkEditor(page)
   await page.getByPlaceholder('Title').fill('Offline draft')
+  await page.getByLabel('Title color').selectOption('berry')
+  await page.getByLabel('Title size').selectOption('28')
+  await expect(page.locator('.writing .title')).toHaveCSS('font-size', '28px')
   await page.getByLabel('Font size').selectOption('24')
   await page.getByLabel('Text color').selectOption('ocean')
   await expect(page.locator('.ink-swatches button')).toHaveCount(21)
   await click(page, 'Text Cobalt')
+  await expect(page.locator('.writing .title')).toHaveCSS('color', 'rgb(146, 38, 74)')
   await click(page, 'Background mint')
   await page.getByPlaceholder('Start writing…').fill('First version')
   const picker = page.waitForEvent('filechooser')
@@ -200,6 +204,8 @@ try {
   await expect(second.locator('body')).toHaveJSProperty('scrollWidth', 390)
   await click(second, 'Back to notes')
   await second.getByText('Offline edit').waitFor()
+  await expect(second.locator('.card .open strong')).toHaveCSS('color', 'rgb(146, 38, 74)')
+  await expect(second.locator('.card .open strong')).toHaveCSS('font-size', '28px')
   await expect(second.locator('.card .note-backdrop')).toHaveCSS('opacity', '0.35', { timeout: 15000 })
   await expect(second.locator('.card.mint .open span')).toHaveCSS(
     'font-size',

@@ -24,7 +24,7 @@ body {
   top: 0;
   z-index: 1000;
   display: grid;
-  grid-template-columns: minmax(max-content, 1fr) minmax(180px, 46%) minmax(max-content, 1fr);
+  grid-template-columns: minmax(max-content, 1fr) minmax(160px, 36%) minmax(max-content, 1fr);
   align-items: center;
   gap: 12px;
   padding: 13px clamp(16px, 3vw, 52px);
@@ -97,9 +97,21 @@ body {
   color: var(--accent);
 }
 
-.header .icon-btn[aria-pressed="true"] {
-  background: var(--hover);
-  color: var(--accent);
+.view-switch {
+  display: flex;
+  background: var(--tint);
+  border-radius: 22px;
+  padding: 2px;
+}
+
+.header .view-switch .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.header .view-switch .icon-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 .header .icon-btn:hover {
@@ -115,10 +127,11 @@ body {
 .search-bar {
   justify-self: center;
   width: 100%;
-  max-width: 650px;
-  height: 46px;
-  padding: 0 12px 0 17px;
-  gap: 11px;
+  max-width: 440px;
+  height: 38px;
+  padding: 0 7px 0 12px;
+  gap: 7px;
+  font-size: 14px;
   border: 1px solid var(--line);
   border-radius: 24px;
   background: var(--tint);
@@ -163,9 +176,9 @@ body {
 
 @media (max-width: 760px) {
   .header {
-    grid-template-columns: 1fr auto;
-    gap: 10px 4px;
-    padding: 10px 14px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 4px;
+    padding: 8px 12px;
   }
 
   .header-left, .logo {
@@ -181,7 +194,12 @@ body {
   }
 
   .header-right {
-    grid-area: 1 / 2;
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  .header-left {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: start;
   }
 
   .note-actions {
@@ -201,8 +219,7 @@ body {
     grid-area: 2 / 1;
     min-width: 0;
     max-width: none;
-    height: 42px;
-    font-size: 16px;
+    height: 36px;
   }
 }
 

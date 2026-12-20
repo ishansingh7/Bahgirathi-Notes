@@ -103,8 +103,9 @@ dialog.editor {
 }
 .workspace .writing .title {
   font:
-    500 clamp(36px, 4vw, 56px)/1.25 Georgia,
+    500 var(--title-size, clamp(36px, 4vw, 56px))/1.25 Georgia,
     serif;
+  color: var(--title-color);
   letter-spacing: -0.035em;
   padding-bottom: 16px;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
@@ -176,9 +177,17 @@ dialog.editor {
   padding: 9px;
   cursor: pointer;
 }
-.format label:first-child select {
+.workspace .format label:first-child select {
   color: var(--note-text);
   font-weight: 600;
+}
+.format .title-format {
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.workspace .title-format label:first-child select {
+  color: var(--title-color);
 }
 .format .line {
   gap: 14px;

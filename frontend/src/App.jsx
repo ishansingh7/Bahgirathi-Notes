@@ -142,6 +142,10 @@ function noteStyle(data) {
   return {
     '--photo-opacity': (data.photoOpacity ?? 22) / 100,
     '--note-size': (data.fontSize ?? 16) + 'px',
+    '--title-size': data.titleSize ? data.titleSize + 'px' : undefined,
+    '--title-color': Object.hasOwn(inks, data.titleColor)
+      ? 'var(--' + data.titleColor + ')'
+      : 'var(--note-text)',
     '--note-text':
       'var(--' +
       (Object.hasOwn(inks, data.textColor) ? data.textColor : 'ink') +
@@ -391,6 +395,32 @@ function Editor({ row, close }) {
             </button>
           </div>
           <div className="format">
+            <div className="line title-format">
+              <label>
+                Title color
+                <select
+                  value={data.titleColor ?? ''}
+                  onChange={(e) => patch({ titleColor: e.target.value || null })}
+                >
+                  <option value="">Match text</option>
+                  {Object.entries(inks).map(([key, name]) => (
+                    <option key={key} value={key}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Title size
+                <select
+                  value={data.titleSize ?? ''}
+                  onChange={(e) => patch({ titleSize: Number(e.target.value) || null })}
+                >
+                  <option value="">Auto</option>
+                  {[16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48].map((size) => (
+                    <option key={size} value={size}>{size} px</option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <div className="line">
               <label>
                 Text color
@@ -692,10 +722,10 @@ export default function App() {
     ? preference.data.content.includes('dark')
     : fallback.dark
   function appearance(grid, dark) {
-    setFallback({ grid, dark })
     if (owner === 'guest') {
       localStorage.theme = dark ? 'dark' : 'light'
       localStorage.view = grid ? 'grid' : 'list'
+      setFallback({ grid, dark })
       return
     }
     const data = {
