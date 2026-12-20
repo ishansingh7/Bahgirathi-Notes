@@ -1,0 +1,339 @@
+﻿body:has(dialog.editor[open]) {
+  overflow: hidden;
+}
+dialog.editor {
+  --sheet: color-mix(in srgb, var(--tone, var(--paper)) 23%, var(--paper));
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--tint);
+  color: var(--ink);
+  overflow: hidden;
+}
+.editor[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.editor-bar,
+.editor-footer,
+.options-title,
+.dateline {
+  display: flex;
+  align-items: center;
+}
+.editor-bar {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  gap: 12px;
+  padding: calc(14px + env(safe-area-inset-top)) clamp(16px, 3vw, 50px) 14px;
+}
+.editor-bar strong {
+  font-weight: 600;
+  font-size: 17px;
+}
+.editor-logo {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.pin-note {
+  margin-left: auto;
+}
+.pin-note[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 314px;
+  gap: 24px;
+  min-height: 0;
+  padding: clamp(18px, 3vw, 42px);
+  width: min(100%, 1510px);
+  margin: auto;
+  height: 100%;
+}
+.sheet,
+.note-options {
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: 0 7px 32px #530c2406;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.sheet {
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+}
+.writing {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: clamp(28px, 4vw, 70px) clamp(30px, 5vw, 88px) 18px;
+  overflow: auto;
+}
+.dateline {
+  gap: 9px;
+  font-size: 13px;
+  letter-spacing: 0.015em;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+.dateline svg,
+.options-title svg {
+  color: var(--accent);
+}
+.workspace .writing :is(input, textarea) {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  color: var(--note-text);
+  width: 100%;
+  caret-color: var(--accent);
+  padding: 0;
+}
+.workspace .writing .title {
+  font:
+    500 clamp(36px, 4vw, 56px)/1.25 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  flex: none;
+}
+.writing :is(input, textarea)::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+.workspace .writing textarea {
+  margin-top: 20px;
+  resize: none;
+  flex: 1;
+  min-height: 105px;
+  font-size: var(--note-size);
+  line-height: 1.8;
+}
+.attachments {
+  max-height: 150px;
+  overflow: auto;
+  flex: none;
+}
+.attachments .line > div {
+  display: flex;
+  align-items: center;
+}
+.editor-footer {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  padding: 13px 22px;
+  gap: 5px;
+  font-size: 14px;
+}
+.editor-footer small {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.note-options {
+  background: var(--paper);
+  padding: 26px 22px;
+  overflow: auto;
+  align-self: start;
+  max-height: 100%;
+}
+.options-title {
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.options-title h2 {
+  font-size: 23px;
+}
+.options-title > svg {
+  width: 20px;
+}
+.note-options .format {
+  font-size: 14px;
+  color: var(--muted);
+}
+.format label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+.workspace .format select {
+  width: 126px;
+  color: var(--ink);
+  padding: 9px;
+  cursor: pointer;
+}
+.format label:first-child select {
+  color: var(--note-text);
+  font-weight: 600;
+}
+.format .line {
+  gap: 14px;
+}
+.format .swatches {
+  margin-top: 20px;
+  gap: 10px;
+}
+.swatches span {
+  width: 100%;
+}
+.workspace .swatches .dot {
+  padding: 0;
+  background: color-mix(in srgb, var(--tone, var(--paper)) 75%, var(--paper));
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  border: 1px solid #76515c33;
+  color: #392531;
+}
+.workspace .dot.paper {
+  background: var(--paper);
+  color: var(--ink);
+}
+.workspace .dot[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.workspace .dot svg {
+  width: 16px;
+  stroke-width: 2.5;
+}
+.organize {
+  border-top: 1px solid var(--line);
+  margin-top: 28px;
+  padding-top: 23px;
+}
+.metadata .line {
+  margin-top: 12px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding-left: 12px;
+}
+.metadata .line:focus-within {
+  border-color: var(--accent);
+}
+.workspace .metadata input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  padding-left: 2px;
+  color: var(--ink);
+  font-size: 14px;
+}
+.workspace
+  .editor
+  :is(.options-toggle, .done-options, .options-title button, .options-shade) {
+  display: none;
+}
+@media (max-width: 900px) {
+  .studio {
+    display: flex;
+    padding: 0;
+  }
+  .sheet {
+    flex: 1;
+    border: 0;
+    border-radius: 0;
+  }
+  .editor-bar {
+    gap: 6px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+  }
+  .editor-bar strong {
+    font-size: 16px;
+  }
+  .workspace .editor-bar button {
+    padding: 10px;
+  }
+  .workspace .editor-bar .primary {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+  .writing {
+    padding: 30px clamp(20px, 6vw, 58px) 12px;
+  }
+  .editor-footer {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    gap: 0;
+  }
+  .workspace .editor-footer button {
+    padding: 11px 9px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .note-options {
+    display: none;
+  }
+  .workspace
+    .editor
+    :is(.options-toggle, .done-options, .options-title button, .options-shade) {
+    display: flex;
+  }
+  .workspace .editor .options-shade {
+    position: absolute;
+    inset: 0;
+    background: #26131d66;
+    border-radius: 0;
+  }
+  .note-options.expanded {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    padding: 16px 24px calc(20px + env(safe-area-inset-bottom));
+  }
+  .options-title button {
+    margin-left: auto;
+  }
+  .done-options {
+    width: 100%;
+    margin-top: 18px;
+  }
+  .format .swatches {
+    gap: clamp(8px, 3vw, 16px);
+  }
+  .workspace .swatches .dot {
+    width: clamp(27px, 9vw, 38px);
+    height: clamp(27px, 9vw, 38px);
+  }
+}
+@media (max-width: 480px) {
+  .editor-logo {
+    display: none;
+  }
+  .editor-footer small {
+    font-size: 11px;
+  }
+  .workspace .editor-footer button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 370px) {
+  .editor-footer small,
+  .editor-bar .primary svg {
+    display: none;
+  }
+  .editor-footer {
+    justify-content: space-around;
+  }
+  .format .swatches {
+    gap: 8px;
+  }
+}

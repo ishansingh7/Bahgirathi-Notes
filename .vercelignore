@@ -1,0 +1,16 @@
+Backend/
+deploy/
+.build-tools/
+.vscode/
+frontend/android/
+frontend/dist/
+frontend/dist-mobile/
+frontend/node_modules/
+node_modules/
+**/.env
+**/.env.*
+**/*.jks
+**/*.p12
+**/*.keystore
+*.zip
+*.tar.gz
