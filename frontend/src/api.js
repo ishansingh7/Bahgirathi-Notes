@@ -94,6 +94,15 @@ export async function api(
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
+    if (response.status === 403 && error.error === 'Invalid origin.') {
+      throw Object.assign(
+        Error(
+          'This address is not approved for sign-in. Open the production site or ask the site owner to check APP_ORIGIN for ' +
+            location.origin + '.',
+        ),
+        { status: 403 },
+      )
+    }
     throw Object.assign(
       Error(error.error || 'Cloud request failed (' + response.status + ').'),
       { status: response.status },

@@ -58,7 +58,9 @@ Atlas starts empty. Existing accounts and local MongoDB data are not automatical
 
 ## 5. Publish the Android app
 
-The included signed v1.1 installer is available from **Mobile app -> Download Android app** and /downloads/Bhagirathi.apk. It stores notes on-device. For Android accounts and cloud sync make a new signed release once the actual Render hostname is known.
+For phones with Advanced Protection, open the production site in Android Chrome and choose **Add to Home screen** from the browser menu. Select **Install** or **Create shortcut**. The web app uses the website's account and storage. Guest notes in the native app stay in that app.
+
+The included signed v1.1 installer is available from **Mobile app -> Download Android APK** and /downloads/Bhagirathi.apk. It stores notes on-device. For Android accounts and cloud sync make a new signed release once the actual Render hostname is known.
 
 Use the original Windows build machine with JDK 21, Android SDK 36, build tools 36.0.0, Node 24 and the original %USERPROFILE%\.bhagirathi-signing files. Keep those files private with an encrypted backup. Never generate a replacement key for an existing app. In a fresh checkout install frontend dependencies with `npm.cmd --prefix frontend ci`. Increase versionCode and versionName in frontend/android/app/build.gradle, for example 2 -> 3 and "1.1" -> "1.2". Run from the project root in PowerShell
 

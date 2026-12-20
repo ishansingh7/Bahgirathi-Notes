@@ -54,7 +54,20 @@ export default defineConfig(({ mode }) => {
       },
       !mobile &&
         VitePWA({
-          manifest: false,
+          manifest: {
+            name: 'Bhagirathi Notes',
+            short_name: 'Bhagirathi',
+            start_url: '/',
+            scope: '/',
+            display: 'standalone',
+            background_color: '#ffffff',
+            theme_color: '#782c41',
+            icons: [192, 1254].map((size) => ({
+              src: '/icon-' + size + '.png',
+              sizes: size + 'x' + size,
+              type: 'image/png',
+            })),
+          },
           workbox: {
             globPatterns: ['**/*.{html,css,js,png,woff2}'],
             navigateFallbackDenylist: [/^\/api/, /^\/downloads\//],

@@ -666,9 +666,18 @@ export default function App() {
               {import.meta.env.HAS_APK && (
                 <nav aria-label="Mobile app" className="mobile-app">
                   <small>Mobile app</small>
+                  <details className="web-install">
+                    <summary>Install the web app</summary>
+                    <p>
+                      On Android, open this site in Chrome. Tap ⋮, then
+                      <strong> Add to Home screen</strong> and choose
+                      <strong> Install</strong> or <strong>Create shortcut</strong>.
+                      You can keep Advanced Protection on.
+                    </p>
+                  </details>
                   <a className="apk" href="/downloads/Bhagirathi.apk" download>
                     <Smartphone size={22} aria-hidden="true" />
-                    <span>Download Android app</span>
+                    <span>Download Android APK</span>
                     <Download size={17} aria-hidden="true" />
                   </a>
                 </nav>
