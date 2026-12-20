@@ -27,6 +27,7 @@ import {
 import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
+import { showInstaller } from './platform'
 import Welcome from './Welcome'
 import { applyUpdate, checkForUpdates } from './updates'
 import { blank, uuid, now } from './local'
@@ -691,7 +692,7 @@ export default function App() {
                   </button>
                 )}
               </nav>
-              {import.meta.env.HAS_APK && (
+              {showInstaller && (
                 <nav aria-label="Mobile app" className="mobile-app">
                   <small>Mobile app</small>
                   <details className="web-install">

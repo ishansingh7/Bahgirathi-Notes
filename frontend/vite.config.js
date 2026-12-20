@@ -2,19 +2,20 @@
 import { existsSync, copyFileSync, mkdirSync, createReadStream } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-export default defineConfig(({ mode }) => {
-  const mobile = mode === 'mobile'
+export default defineConfig(() => {
   const apk = new URL('../mobile/release/Bhagirathi.apk', import.meta.url)
-  const download = !mobile && existsSync(apk)
-  if (process.env.VERCEL === '1' && !mobile && !download) {
+  const download = existsSync(apk)
+  if (process.env.VERCEL === '1' && !download) {
     throw Error(
       'Include mobile/release/Bhagirathi.apk and use the repository root on Vercel.',
     )
   }
-  const origin = mobile
-    ? (process.env.VERCEL !== '1' && loadEnv(mode, process.cwd()).VITE_API_ORIGIN?.trim()) ||
-      'https://bhagirathi-api.onrender.com'
-    : ''
+  // The web rewrite and Capacitor use the same public production API.
+  const origin =
+    (process.env.VERCEL === '1'
+      ? process.env.RENDER_API_ORIGIN?.trim().replace(/\/$/, '')
+      : loadEnv('mobile', process.cwd()).VITE_API_ORIGIN?.trim()) ||
+    'https://bhagirathi-api.onrender.com'
   if (
     origin &&
     (!origin.startsWith('https://') || new URL(origin).origin !== origin)
@@ -22,7 +23,6 @@ export default defineConfig(({ mode }) => {
     throw Error('Use an HTTPS API origin without a path or trailing slash')
   }
   return {
-    build: { outDir: mobile ? 'dist-mobile' : 'dist' },
     define: {
       'import.meta.env.HAS_APK': JSON.stringify(download),
       'import.meta.env.VITE_API_ORIGIN': JSON.stringify(origin),
@@ -55,27 +55,31 @@ export default defineConfig(({ mode }) => {
           copyFileSync(apk, dir + '/downloads/Bhagirathi.apk')
         },
       },
-      !mobile &&
-        VitePWA({
-          manifest: {
-            name: 'Bhagirathi Notes',
-            short_name: 'Bhagirathi',
-            start_url: '/',
-            scope: '/',
-            display: 'standalone',
-            background_color: '#ffffff',
-            theme_color: '#782c41',
-            icons: [192, 1254].map((size) => ({
-              src: '/icon-' + size + '.png',
-              sizes: size + 'x' + size,
-              type: 'image/png',
-            })),
-          },
-          workbox: {
-            globPatterns: ['**/*.{html,css,js,png,woff2}'],
-            navigateFallbackDenylist: [/^\/api/, /^\/downloads\//, /^\/mobile-updates\//],
-          },
-        }),
+      VitePWA({
+        injectRegister: false,
+        manifest: {
+          name: 'Bhagirathi Notes',
+          short_name: 'Bhagirathi',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          background_color: '#ffffff',
+          theme_color: '#782c41',
+          icons: [192, 1254].map((size) => ({
+            src: '/icon-' + size + '.png',
+            sizes: size + 'x' + size,
+            type: 'image/png',
+          })),
+        },
+        workbox: {
+          globPatterns: ['**/*.{html,css,js,png,woff2}'],
+          navigateFallbackDenylist: [
+            /^\/api/,
+            /^\/downloads\//,
+            /^\/mobile-updates\//,
+          ],
+        },
+      }),
     ],
     server: { proxy: { '/api': 'http://127.0.0.1:4000' } },
     preview: { proxy: { '/api': 'http://127.0.0.1:4000' } },

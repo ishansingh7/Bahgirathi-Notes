@@ -2,7 +2,7 @@ import { chromium, expect } from '@playwright/test'
 import { preview } from 'vite'
 
 const server = await preview({
-  mode: 'mobile',
+  build: { outDir: 'dist-mobile' },
   preview: { host: '127.0.0.1', port: 4321, strictPort: true },
 })
 let browser

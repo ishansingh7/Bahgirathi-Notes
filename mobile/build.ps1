@@ -28,7 +28,7 @@ try {
         Assert-BuildStep
     }
     if (!(Test-Path $key) -or !(Test-Path $password)) { throw "Restore the signing files in $private. For a brand new app only, use -InitializeKey." }
-    & .\node_modules\.bin\vite.cmd build --mode mobile
+    & npm.cmd run build
     Assert-BuildStep
     & .\node_modules\.bin\cap.cmd sync android
     Assert-BuildStep
@@ -44,6 +44,8 @@ try {
     & $java -jar $signer verify --verbose --print-certs "app/build/signed.apk"
     Assert-BuildStep
     Move-Item -LiteralPath "app/build/signed.apk" -Destination "$out/Bhagirathi.apk" -Force
+    New-Item -ItemType Directory -Force "$root/frontend/dist/downloads" | Out-Null
+    Copy-Item -LiteralPath "$out/Bhagirathi.apk" -Destination "$root/frontend/dist/downloads/Bhagirathi.apk" -Force
     Get-FileHash "$out/Bhagirathi.apk"
 } finally {
     Pop-Location

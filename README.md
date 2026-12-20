@@ -4,7 +4,7 @@
 
 ## Website and downloadable Android app
 
-The React source in `frontend/src` is shared. The web build has an offline service worker. The Android project in `frontend/android` packages a separate build with Capacitor, SQLite and native file storage. The Node API stays in `Backend`.
+Edit the screens and features once in `frontend/src`. Vite compiles one React frontend for the website, Android installer and Android updates. `src/platform.js` selects the API route at runtime. The browser uses a service worker for offline access. Capacitor provides secure sessions, SQLite and file storage on Android.
 
 | Deliverable | Location |
 | --- | --- |
@@ -12,7 +12,7 @@ The React source in `frontend/src` is shared. The web build has an offline servi
 | Signed Android installer | `mobile/release/Bhagirathi.apk` |
 | Same installer inside the website | `frontend/dist/downloads/Bhagirathi.apk` |
 
-Vercel builds the website and serves the Android installer from the same domain. The included APK is device-only until rebuilt with the public API origin.
+Push shared frontend changes to `main`. A successful Vercel production build publishes the website and the matching update for compatible Android installations.
 
 ### Rebuild from Windows PowerShell
 
@@ -25,7 +25,7 @@ Set-Location frontend
 node e2e/download.mjs
 ```
 
-Run the root build commands from the project directory. Use `npm.cmd run build:mobile` for just the APK and `npm.cmd run build:web` to refresh the website. The web build includes the installer and link only when the signed file exists at build time. The development server also shows Mobile app in the sidebar when the APK exists at startup. Test a production build with `npm.cmd --prefix frontend run preview`.
+From the repository root, use `npm.cmd run build` for the website and Android update. Run `npm.cmd run test:deploy` to check that their files match. Use `npm.cmd run build:all` when you also need a new signed APK. Preview the website with `npm.cmd --prefix frontend run preview`.
 
 **Keep the signing key.** Securely back up both files under `%USERPROFILE%\.bhagirathi-signing` together in encrypted storage. The password file is plaintext. Never publish these files. Restore them on another build computer. Only on a brand new application with no existing key, run `npm.cmd run build:mobile -- -InitializeKey` once. Updates must reuse the original key. Increase versionCode and versionName in frontend/android/app/build.gradle before publishing updates. Distribute only Bhagirathi.apk.
 
@@ -65,7 +65,7 @@ Follow [DEPLOY.md](DEPLOY.md). Browser requests use the same-origin /api route t
 
 Use provider-managed database backup and point-in-time recovery where available. Configure and test this separately in Atlas, including GridFS collections, with a restore into an isolated cluster. The app scheduler creates logical snapshots inside the same database. It cannot recover a lost cluster. No live provider settings were changed.
 
-Android defaults to device-only notes. To enable account features create frontend/.env.mobile.local containing VITE_API_ORIGIN=https://your-real-host.example with your actual HTTPS origin, without a trailing slash or /api. Include https://localhost alongside your website in the production backend APP_ORIGIN. Rebuild both deliverables. Only public values belong in Vite variables. Test on an Android device before broad distribution.
+Android uses the same accounts and backup API as the website. Vercel supplies RENDER_API_ORIGIN for both. Local Android builds default to https://bhagirathi-api.onrender.com. To change that public origin, set VITE_API_ORIGIN in frontend/.env.mobile.local without a trailing slash or /api. Include https://localhost alongside your website in the production backend APP_ORIGIN.
 
 ## Data and recovery
 

@@ -1,6 +1,5 @@
 ﻿import Dexie from 'dexie'
-import { Capacitor } from '@capacitor/core'
-export const native = Capacitor.isNativePlatform()
+import { native } from './platform.js'
 const names = ['entities', 'syncQueue', 'meta']
 const databases = new Map()
 export function openStore(owner) {

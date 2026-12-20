@@ -7,7 +7,7 @@ import { preview } from 'vite'
 export async function checkAndroid(browser, apiPort, credentials) {
   const host = 'http://127.0.0.1:4322'
   const mobile = await preview({
-    mode: 'mobile',
+    build: { outDir: 'dist-mobile' },
     preview: {
       host: '127.0.0.1', port: 4322, strictPort: true,
       proxy: { '/api': 'http://127.0.0.1:' + apiPort },
@@ -86,6 +86,9 @@ export async function checkAndroid(browser, apiPort, credentials) {
     })
     await page.goto(host)
     await click('Skip for now')
+    expect(await page.evaluate(async () =>
+      navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0,
+    )).toBe(0)
     await click('Profile')
     await credentials(page)
     await click('Sign in')

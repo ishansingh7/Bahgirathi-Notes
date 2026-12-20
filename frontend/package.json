@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:updates": "vite build --mode mobile && node package-update.mjs",
+    "build": "vite build && node package-update.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "node --test",

@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
+import { join, relative, sep } from 'node:path'
 import { nativeVersion } from '../frontend/src/update-version.js'
 
 test('the published update matches the native build and checksum', async () => {
@@ -15,8 +16,19 @@ test('the published update matches the native build and checksum', async () => {
   assert.equal(createHash('sha256').update(zip).digest('hex'), release.checksum)
   const { unzipSync } = createRequire(new URL('../frontend/package.json', import.meta.url))('fflate')
   const files = unzipSync(zip)
-  assert.deepEqual(Buffer.from(files['index.html']), await readFile('frontend/dist-mobile/index.html'))
-  assert.ok(Object.keys(files).every(f => f === 'index.html' || f.startsWith('assets/')))
+  const web = 'frontend/dist'
+  const entries = await readdir(web, { recursive: true, withFileTypes: true })
+  const shared = entries.filter(entry => entry.isFile())
+    .map(entry => relative(web, join(entry.parentPath, entry.name)).split(sep).join('/'))
+    .filter(name => !/^(sw\.js|registerSW\.js|workbox-|downloads\/|mobile-updates\/)|(^|\/)\./.test(name))
+  assert.deepEqual(Object.keys(files).sort(), shared.sort())
+  assert.ok(files['index.html'] && files['manifest.webmanifest'])
+  for (const name of Object.keys(files)) {
+    const published = await readFile('frontend/dist/' + name)
+    assert.deepEqual(Buffer.from(files[name]), published, 'Update differs from website: ' + name)
+    assert.deepEqual(await readFile('frontend/dist-mobile/' + name), published, 'APK differs from website: ' + name)
+    assert.doesNotMatch(name, /^(sw\.js|workbox-|downloads\/|mobile-updates\/)|\.apk$/)
+  }
 })
 
 const require = createRequire(

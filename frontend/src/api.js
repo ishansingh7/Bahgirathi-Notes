@@ -1,5 +1,4 @@
-﻿import { native } from './storage.js'
-const base = (native ? import.meta.env.VITE_API_ORIGIN || '' : '') + '/api/'
+﻿import { apiBase as base, native } from './platform.js'
 let access, refreshing
 export const owner = localStorage.getItem('account') || 'guest'
 export const deviceId = localStorage.getItem('device') || crypto.randomUUID()

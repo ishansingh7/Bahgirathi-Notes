@@ -66,7 +66,7 @@ The signed v1.3.0 installer is available from **Mobile app -> Download Android A
 
 Users of v1.1 and v1.2 need to update once to v1.3.0. Keep the app installed to preserve local data. Export important guest notes before upgrading.
 
-Push compatible web changes to main. A successful production deployment on Vercel builds the website and a separate Android web bundle. Check https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/latest.json for the native version and ZIP checksum. Vercel previews do not publish to this address.
+Edit shared screens, styles and operations in `frontend/src`. Run `npm.cmd run build` and `npm.cmd run test:deploy` from the repository root. Push to main. Vercel compiles the frontend once and packages the same HTML, CSS and JavaScript for Android. Check https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/latest.json for the native version and ZIP checksum. Only production deployments update this address.
 
 The Android app checks on startup, when it returns to the foreground, when connectivity returns, and every five minutes while visible. After download and verification, an in-app notice offers **Update now** and **Later**. The notice waits until the editor closes. **Later** leaves an **Update available** button in the sidebar. Android still activates the pending update on the next launch. The app confirms startup after local storage loads. The updater can roll back a failed startup. Offline users can continue on the installed version. Installed web apps show the same notice when the browser has a waiting service worker. There are no system notifications while the app is closed.
 
@@ -81,10 +81,10 @@ When building from the extracted ZIP on the original computer, point PowerShell 
 ~~~powershell
 $env:JAVA_HOME = 'C:\Users\thaku\Desktop\Bhagirathi\.build-tools\jdk-21.0.13.1+2'
 # Only for a different API host, set VITE_API_ORIGIN in frontend/.env.mobile.local.
-npm.cmd run build:mobile
+npm.cmd run build:all
 if ($LASTEXITCODE) { throw 'Android build failed' }
-npm.cmd run build:web
-if ($LASTEXITCODE) { throw 'Web build failed' }
+npm.cmd run test:deploy
+if ($LASTEXITCODE) { throw 'Deployment tests failed' }
 Get-FileHash mobile/release/Bhagirathi.apk
 ~~~
 
