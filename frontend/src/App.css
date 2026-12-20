@@ -335,6 +335,18 @@ p {
 .account .primary {
   width: 100%;
 }
+.account button.primary:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-spinner {
+    animation: sign-in-spin 1s linear infinite;
+  }
+}
+@keyframes sign-in-spin {
+  to { transform: rotate(360deg); }
+}
 .account .line {
   justify-content: flex-start;
 }

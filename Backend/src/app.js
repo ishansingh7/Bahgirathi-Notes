@@ -24,7 +24,7 @@ if (process.env.RENDER === 'true') app.set('trust proxy', 1)
 else if (process.env.TRUST_LOCAL_PROXY === 'true') app.set('trust proxy', 'loopback')
 app.use(
   require('helmet')(),
-  require('cors')({ origin: origins, credentials: true }),
+  require('cors')({ origin: origins, credentials: true, maxAge: 600 }),
   require('cookie-parser')(),
 )
 app.use((req, res, next) => {

@@ -1,5 +1,6 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+﻿import { useEffect, useState, useCallback, useRef } from 'react'
 import {
+  LoaderCircle,
   ArrowLeft,
   CircleUserRound,
   KeyRound,
@@ -8,7 +9,7 @@ import {
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react'
-import { owner, deviceId, api, login, logout } from './api'
+import { owner, deviceId, api, login, logout, prepareLogin } from './api'
 import { read, resolve } from './local'
 import {
   useNotes,
@@ -31,20 +32,47 @@ const modes = {
   upgrade: 'Upgrade existing account',
 }
 const resetMessage = 'Password changed. Sign in with your new password.'
+const pendingLabels = {
+  login: 'Signing in…',
+  register: 'Creating account…',
+  'reset-password': 'Changing password…',
+  upgrade: 'Upgrading account…',
+}
 export function Account({ back, resetFor, passwordReset }) {
   const [mode, change] = useState(resetFor ? 'reset-password' : 'login')
   const [notice, set] = useState(passwordReset ? resetMessage : '')
   const [busy, wait] = useState(false)
   const reset = mode === 'reset-password'
   const entering = mode === 'login'
+  const [phase, setPhase] = useState('')
+  const [slow, setSlow] = useState(false)
+  const request = useRef(null)
+  useEffect(() => {
+    prepareLogin()
+    return () => request.current?.abort()
+  }, [])
   function switchMode(next) {
     change(next)
     set('')
   }
   async function submit(e) {
     e.preventDefault()
+    if (busy || request.current) return
+    if (!navigator.onLine) {
+      set('You’re offline. Reconnect to use your account. Your local notes are available.')
+      return
+    }
     const input = Object.fromEntries(new FormData(e.currentTarget))
+    let created = false
+    let slowTimer, timeout
+    function finishRequest() {
+      clearTimeout(slowTimer)
+      clearTimeout(timeout)
+      request.current = null
+      setSlow(false)
+    }
     wait(true)
+    setPhase(mode)
     set('')
     try {
       if ('fullName' in input && !input.fullName.trim())
@@ -65,8 +93,17 @@ export function Account({ back, resetFor, passwordReset }) {
           return
         }
       }
+      created = mode === 'register'
+      const controller = new AbortController()
+      request.current = controller
+      setPhase('login')
+      slowTimer = setTimeout(() => setSlow(true), 5000)
+      timeout = setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), 25000)
       await login(input.username, input.password, async (userId) => {
-        const guest = (await read('guest')).rows.filter((r) => !r.data.purged)
+        setPhase('Preparing your notes…')
+        const local = useNotes.getState()
+        const rows = owner === 'guest' && local.ready ? local.rows : (await read('guest')).rows
+        const guest = rows.filter((r) => !r.data.purged)
         if (
           guest.length &&
           confirm(
@@ -77,12 +114,29 @@ export function Account({ back, resetFor, passwordReset }) {
               ' for backup? They will leave the shared guest workspace. Cancel to keep them local.',
           )
         ) {
+          setPhase('Moving your guest notes…')
           await importGuest(userId, guest)
         }
+      }, {
+        signal: controller.signal,
+        onVerified: () => {
+          finishRequest()
+          setPhase('Saving your session…')
+        },
       })
     } catch (err) {
-      set(err.message)
+      if (created) change('login')
+      const reason = request.current?.signal.reason ?? err
+      const message = reason.name === 'AbortError'
+        ? 'Sign-in cancelled.'
+        : reason.name === 'TimeoutError'
+          ? 'The server took too long. Check your connection and try again.'
+          : reason.name === 'TypeError'
+            ? 'Could not reach the server. Check your internet connection and try again.'
+            : reason.message
+      set(created ? 'Account created. Sign in to continue. ' + message : message)
     } finally {
+      finishRequest()
       wait(false)
     }
   }
@@ -200,11 +254,20 @@ export function Account({ back, resetFor, passwordReset }) {
         {!entering && (
           <small>Use at least 6 characters for your password.</small>
         )}
+        {busy && slow && (
+          <p role="status">Still waiting for the server. You can cancel and try again.</p>
+        )}
         {notice && <p role="status">{notice}</p>}
         <div className="line">
-          <button className="primary" disabled={busy}>
-            {modes[mode]}
+          <button className="primary" disabled={busy} aria-live="polite">
+            {busy && <LoaderCircle className="login-spinner" aria-hidden="true" />}
+            {busy ? pendingLabels[phase] || phase : modes[mode]}
           </button>
+          {busy && phase === 'login' && (
+            <button type="button" onClick={() => request.current?.abort()}>
+              Cancel sign-in
+            </button>
+          )}
           {resetFor ? (
             <button type="button" disabled={busy} onClick={back}>
               Cancel

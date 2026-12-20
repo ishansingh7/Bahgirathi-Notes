@@ -13,19 +13,51 @@ async function secure() {
 async function credentials() {
   return native ? { refresh: await (await secure()).get('refresh') } : {}
 }
-async function accept(result) {
-  if (native) await (await secure()).set('refresh', result.refresh)
+async function accept(result, signal) {
+  if (native) {
+    const store = await secure()
+    if (signal?.aborted) throw signal.reason
+    await store.set('refresh', result.refresh)
+    if (signal?.aborted) throw signal.reason
+  }
   access = result.access
 }
-export async function login(username, password, onLogin) {
+let warming
+export function prepareLogin() {
+  if (!navigator.onLine || warming) return
+  if (native) secure().catch(() => {})
+  warming = fetch(base + 'health', {
+    credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(12000),
+  }).catch(() => {}).finally(() => { warming = undefined })
+}
+
+export async function login(username, password, onLogin, { signal, onVerified } = {}) {
   const result = await api('auth/login', {
     username,
     password,
     deviceId,
     native,
     name: navigator.platform || 'Browser',
-  })
-  await accept(result)
+  }, 'POST', false, undefined, signal)
+  if (signal?.aborted) throw signal.reason
+  onVerified?.()
+  if (native) {
+    let timer
+    const session = new AbortController()
+    try {
+      await Promise.race([
+        accept(result, session.signal),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error('Session storage timed out.')), 12000)
+        }),
+      ])
+    } catch {
+      session.abort()
+      throw Error('Could not save your session securely. Reopen Bhagirathi and try again.')
+    } finally {
+      clearTimeout(timer)
+    }
+  } else await accept(result)
   if (result.fullName)
     localStorage.setItem('fullName:' + result.userId, result.fullName)
   sessionStorage.removeItem('welcomed:' + result.userId)
@@ -72,6 +104,7 @@ export async function api(
   method = body ? 'POST' : 'GET',
   retry = true,
   key,
+  signal,
 ) {
   const personal = !path.startsWith('auth/') || path === 'auth/me'
   if (personal && !access) await refresh()
@@ -86,7 +119,7 @@ export async function api(
     method,
     body: key ? body : JSON.stringify(body),
     credentials: native ? 'omit' : 'include',
-    signal: AbortSignal.timeout(60000),
+    signal: signal ?? AbortSignal.timeout(60000),
   })
   if (response.status === 401 && retry && personal) {
     await refresh()
