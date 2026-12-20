@@ -594,12 +594,7 @@ export default function App() {
     if (innerWidth <= 760) toggle(false)
   }
   const cloud = () => navigate('Backup & sync')
-  const profile = () =>
-    navigate(
-      owner === 'guest' && !import.meta.env.LOCAL_ONLY
-        ? 'Account'
-        : 'Backup & sync',
-    )
+  const profile = () => navigate(owner === 'guest' ? 'Account' : 'Backup & sync')
   const create = () =>
     edit({
       id: uuid(),
@@ -658,6 +653,12 @@ export default function App() {
                     <small>{notes.filter((r) => test(r.data)).length}</small>
                   </button>
                 ))}
+                {owner === 'guest' && (
+                  <button aria-current={page === 'Account'} onClick={profile}>
+                    <CloudCheck />
+                    Sign in or create account
+                  </button>
+                )}
                 <button aria-current={backup} onClick={cloud}>
                   <Cloud />
                   Backup & sync

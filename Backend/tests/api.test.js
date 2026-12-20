@@ -5,7 +5,7 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server')
 const mongoose = require('mongoose')
 const request = require('supertest')
 process.env.NODE_ENV = 'test'
-process.env.APP_ORIGIN = 'http://localhost:5173'
+process.env.APP_ORIGIN = 'http://localhost:5173,https://localhost'
 process.env.JWT_SECRET = randomUUID()
 const app = require('../src/app')
 const { User } = require('../src/models')
@@ -121,6 +121,32 @@ test('authenticated offline replay, conflicts, snapshots and isolation', async (
   op.payload.content = 'new'
   assert.equal((await send()).change.version, 2)
   const snapshot = (await call('post', 'backup/create').expect(200)).body
+  await t.test('Android can sign in, refresh and read the web account backup', async () => {
+    const mobile = (method, path) =>
+      request(app)[method]('/api/' + path).set('Origin', 'https://localhost')
+    const signedIn = await mobile('post', 'auth/login')
+      .send({
+        username: 'first_user',
+        password: 'long test password',
+        deviceId: randomUUID(),
+        name: 'Android',
+        native: true,
+      })
+      .expect(200)
+    assert.equal(signedIn.headers['set-cookie'], undefined)
+    assert.ok(signedIn.body.refresh)
+    const { body } = await mobile('post', 'auth/refresh')
+      .send({ refresh: signedIn.body.refresh })
+      .expect(200)
+    assert.equal(body.userId, signedIn.body.userId)
+    assert.notEqual(body.refresh, signedIn.body.refresh)
+    const fromPhone = await mobile('get', 'backup/' + snapshot._id)
+      .set('Authorization', 'Bearer ' + body.access)
+      .expect(200)
+    const fromWeb = await call('get', 'backup/' + snapshot._id).expect(200)
+    assert.deepEqual(fromPhone.body, fromWeb.body)
+    await mobile('post', 'auth/logout').send({ refresh: body.refresh }).expect(204)
+  })
   op.operationId = randomUUID()
   op.payload.content = 'other'
   assert.equal((await send()).conflict.data.content, 'new')

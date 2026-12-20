@@ -11,7 +11,10 @@ export default defineConfig(({ mode }) => {
       'Include mobile/release/Bhagirathi.apk and use the repository root on Vercel.',
     )
   }
-  const origin = mobile && loadEnv(mode, process.cwd()).VITE_API_ORIGIN
+  const origin = mobile
+    ? loadEnv(mode, process.cwd()).VITE_API_ORIGIN?.trim() ||
+      'https://bhagirathi-api.onrender.com'
+    : ''
   if (
     origin &&
     (!origin.startsWith('https://') || new URL(origin).origin !== origin)
@@ -22,7 +25,7 @@ export default defineConfig(({ mode }) => {
     build: { outDir: mobile ? 'dist-mobile' : 'dist' },
     define: {
       'import.meta.env.HAS_APK': JSON.stringify(download),
-      'import.meta.env.LOCAL_ONLY': JSON.stringify(mobile && !origin),
+      'import.meta.env.VITE_API_ORIGIN': JSON.stringify(origin),
     },
     plugins: [
       react(),

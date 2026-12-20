@@ -388,16 +388,13 @@ export default function Dashboard({ back, account }) {
             <h2>Back up your notes</h2>
           </div>
           <p>
-            {import.meta.env.LOCAL_ONLY
-              ? 'This Android version stores notes on this device. Sign-in and cloud sync are unavailable.'
-              : 'Open an account to back up new notes automatically. Until then, notes stay on this device.'}
+            Sign in with your Bhagirathi account to sync notes across devices.
+            You can choose whether to move existing guest notes into your account.
           </p>
           <div className="line">
-            {!import.meta.env.LOCAL_ONLY && (
-              <button className="primary" onClick={account}>
-                Open account
-              </button>
-            )}
+            <button className="primary" onClick={account}>
+              Sign in or create account
+            </button>
             <button onClick={() => exportNotes().catch(report)}>
               <Download />
               Export local backup
