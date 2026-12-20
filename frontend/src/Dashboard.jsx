@@ -19,6 +19,7 @@ import {
   exportNotes,
   reload,
   importGuest,
+  restoreImage,
   report,
 } from './sync'
 
@@ -617,9 +618,24 @@ export default function Dashboard({ back, account }) {
             {queue
               .filter((o) => o.errorMessage)
               .map((o) => (
-                <p key={o.id}>
-                  {o.payload.title} · {o.errorMessage}
-                </p>
+                  <div key={o.id}>
+                    <p>{o.payload.title || 'Untitled note'} · {o.errorMessage}</p>
+                    {o.missingChecksum && (
+                      <label>
+                        Select original image
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          disabled={busy || working}
+                          onChange={event => {
+                            const file = event.target.files[0]
+                            event.target.value = ''
+                            if (file) run(() => restoreImage(o, file))
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
               ))}
             {s.enabled && (
               <button

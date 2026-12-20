@@ -116,15 +116,34 @@ export async function download(file, small = false) {
   await fileStore(owner, key, blob)
   return blob
 }
-async function upload(file) {
-  try {
-    await api('attachments/' + file.checksum, undefined, 'HEAD')
-    return
-  } catch (e) {
-    if (e.status !== 404) throw e
+async function upload(file, force = false) {
+  if (!force) {
+    try {
+      await api('attachments/' + file.checksum, undefined, 'HEAD')
+      return
+    } catch (e) {
+      if (e.status !== 404) throw e
+    }
   }
-  const blob = await fileStore(owner, file.checksum)
+  let blob
+  try {
+    blob = await fileStore(owner, file.checksum)
+    if (await checksum(blob) !== file.checksum) throw Error()
+  } catch {
+    throw Object.assign(
+      Error('Cannot read ' + file.fileName + '. Select the original image to finish syncing this note.'),
+      { status: 422, missingChecksum: file.checksum },
+    )
+  }
   await api('attachments/upload', blob, 'POST', true, file.checksum)
+}
+export async function restoreImage(op, blob) {
+  const key = op.missingChecksum
+  if (!op.payload.files?.some(file => file.checksum === key) ||
+      blob.size > 12582912 || (await checksum(blob)) !== key)
+    throw Error('That file does not match the original image. Your note is unchanged.')
+  await fileStore(owner, key, blob)
+  await sync()
 }
 async function mark(batch, err) {
   await transact(owner, async (t) => {
@@ -142,6 +161,7 @@ async function mark(batch, err) {
         status,
         retryCount: current.retryCount + Number(!!err),
         errorMessage: err?.message || '',
+        missingChecksum: err?.missingChecksum ?? null,
         nextRetryAt: err ? Date.now() + backoff(current.retryCount) : 0,
       })
       await t.entities.put({
@@ -152,12 +172,65 @@ async function mark(batch, err) {
     }
   })
 }
+async function pushBatch(batch, rejected) {
+  const repaired = new Set()
+  const pending = []
+  async function reject(op, error) {
+    rejected.add(op.operationId)
+    await mark([op], error)
+  }
+  for (const op of batch) {
+    try {
+      for (const file of op.payload.files || []) await upload(file)
+      pending.push(op)
+    } catch (err) {
+      if (err.status !== 422) throw err
+      await reject(op, err)
+    }
+  }
+  // Reuse operation IDs on retry. The server may have committed the first
+  // notes before encountering the missing image.
+  while (pending.length) {
+    try {
+      const results = await api('sync/push', { operations: pending })
+      await acknowledge(owner, results)
+      return
+    } catch (err) {
+      if (err.status !== 422) throw err
+      const missing = err.missingImage
+      const index = pending.findIndex(op => op.operationId === missing?.operationId)
+      if (index < 0) {
+        // Older API responses do not identify which operation was rejected.
+        if (pending.length === 1) await reject(pending[0], err)
+        else for (const op of pending) await pushBatch([op], rejected)
+        return
+      }
+      const op = pending[index]
+      const file = op.payload.files?.find(f => f.checksum === missing.checksum)
+      if (file && !repaired.has(file.checksum)) {
+        repaired.add(file.checksum)
+        try {
+          await upload(file, true)
+          continue
+        } catch (uploadError) {
+          if (uploadError.status !== 422) throw uploadError
+          err = uploadError
+        }
+      }
+      await reject(op, err)
+      pending.splice(index, 1)
+    }
+  }
+}
 async function run(manual) {
   let { settings, queue } = await reload()
+  // Earlier clients blocked all automatic sync for an entire failed batch.
+  const legacyImageFailure = settings.blocked &&
+    queue.some(op => op.errorMessage === 'Required image missing.')
   if (
     owner === 'guest' ||
     !settings.enabled ||
-    (!manual && (!settings.auto || settings.blocked))
+    (!manual && (!settings.auto || (settings.blocked && !legacyImageFailure)))
   )
     return
   if (manual) failures = 0
@@ -171,9 +244,21 @@ async function run(manual) {
     return set({ message: 'Offline · Changes are saved on this device.' })
   set({ busy: true, message: '' })
   try {
-    if (manual) await configure(owner, { blocked: false })
+    if (legacyImageFailure) {
+      await transact(owner, async t => {
+        for (const op of await t.syncQueue.all()) {
+          if (op.status === 'failed' && op.errorMessage === 'Required image missing.')
+            await t.syncQueue.put({ ...op, status: 'pending', nextRetryAt: 0, errorMessage: '' })
+        }
+        const prefs = await t.meta.get('prefs')
+        if (prefs) await t.meta.put({ ...prefs, blocked: false })
+      })
+      ;({ queue } = await reload())
+    }
+    if (manual && !legacyImageFailure) await configure(owner, { blocked: false })
     const status = await api('sync/status?brief=1')
     let skipped = false
+    const rejected = new Set()
     while (
       queue.length &&
       !paused &&
@@ -187,7 +272,7 @@ async function run(manual) {
         if (seen.has(op.entityId)) continue
         seen.add(op.entityId)
         if (
-          op.status === 'conflict' ||
+          op.status === 'conflict' || rejected.has(op.operationId) ||
           (!manual && (op.status === 'failed' || op.nextRetryAt > Date.now()))
         )
           continue
@@ -203,12 +288,9 @@ async function run(manual) {
       if (!batch.length) break
       await mark(batch)
       try {
-        for (const op of batch)
-          for (const file of op.payload.files || []) await upload(file)
-        const results = await api('sync/push', { operations: batch })
-        await acknowledge(owner, results)
+        await pushBatch(batch, rejected)
       } catch (e) {
-        await mark(batch, e)
+        await mark(batch.filter(op => !rejected.has(op.operationId)), e)
         throw e
       }
       ;({ queue, settings } = await reload(true))
@@ -240,7 +322,9 @@ async function run(manual) {
       return set({ message: 'Paused. Your progress is saved.' })
     if (!state().queue.length) await configure(owner, { lastSync: now() })
     set({
-      message: skipped
+      message: rejected.size
+        ? 'Some images could not sync. Open Backup & sync to review the affected notes.'
+        : skipped
         ? 'Notes with images are waiting for image uploads.'
         : state().queue.length
           ? 'Some changes still need attention.'

@@ -128,6 +128,13 @@ function remoteRow(change, old) {
     syncError: '',
   }
 }
+function comparable(key, value) {
+  // Size and format come from verified bytes. A corrected phone label is not
+  // a remote edit, but a different attachment, checksum or filename still is.
+  if (key === 'files' && Array.isArray(value))
+    return JSON.stringify(value.map(f => [f.attachmentId, f.checksum, f.fileName]))
+  return JSON.stringify(value)
+}
 export async function acknowledge(owner, results) {
   await transact(owner, async (t) => {
     for (const { operationId, change, conflict } of results) {
@@ -150,7 +157,7 @@ export async function acknowledge(owner, results) {
           Object.keys(change.data).some(
             (k) =>
               k !== 'updatedAt' &&
-              JSON.stringify(change.data[k]) !== JSON.stringify(op.payload[k]),
+              comparable(k, change.data[k]) !== comparable(k, op.payload[k]),
           )
         ) {
           await t.entities.put({

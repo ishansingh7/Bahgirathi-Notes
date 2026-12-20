@@ -12,6 +12,23 @@ import {
 } from '../src/local.js'
 import { openStore, transact } from '../src/storage.js'
 const device = uuid()
+test('verified image metadata does not conflict with the next offline edit', async () => {
+  const owner = uuid(), id = uuid()
+  const file = { attachmentId: uuid(), fileName: 'pic.jpg', checksum: 'a'.repeat(64),
+    fileSize: 123, mimeType: 'image/jpeg' }
+  const data = { ...blank(), files: [file] }
+  await write(owner, device, id, data, 0)
+  const [op] = (await read(owner)).queue
+  await write(owner, device, id, { ...data, title: 'Latest' }, 1)
+  await acknowledge(owner, [{
+    operationId: op.operationId,
+    change: { version: 1, data: { ...op.payload, files: [{ ...file, mimeType: 'image/png', fileSize: 124 }] } },
+  }])
+  const { queue, rows } = await read(owner)
+  assert.equal(queue[0].baseVersion, 1)
+  assert.equal(rows[0].syncStatus, 'pending')
+  assert.equal(rows[0].data.title, 'Latest')
+})
 test('offline changes survive reopen, pending edits survive pull, both copies survive resolution', async () => {
   const owner = uuid(),
     id = uuid()

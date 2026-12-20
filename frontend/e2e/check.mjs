@@ -138,6 +138,20 @@ try {
     ])
   }
   page.on('dialog', (d) => d.accept())
+  // Simulate an attachment disappearing between the availability check and push.
+  let missingImageResponses = 0
+  let recoveredUploads = 0
+  await page.route('**/api/attachments/*', (route) => {
+    if (route.request().method() === 'HEAD' && !missingImageResponses)
+      return route.fulfill({ status: 200 })
+    return route.continue()
+  })
+  page.on('response', response => {
+    if (response.url().endsWith('/api/sync/push') && response.status() === 422)
+      missingImageResponses++
+    if (response.url().endsWith('/api/attachments/upload') && response.status() === 204)
+      recoveredUploads++
+  })
   await click(page, 'Create account')
   await page.getByPlaceholder('Full name').fill('Sample User')
   await credentials(page)
@@ -153,6 +167,8 @@ try {
   await page.getByText('Disable sync', { exact: true }).waitFor()
   await click(page, 'Create snapshot')
   await page.getByText('Browse', { exact: true }).waitFor()
+  expect(missingImageResponses).toBe(1)
+  expect(recoveredUploads).toBe(1)
   const second = await browser.newPage({
     viewport: { width: 390, height: 844 },
   })

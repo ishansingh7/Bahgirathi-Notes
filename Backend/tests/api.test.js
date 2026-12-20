@@ -119,6 +119,13 @@ test('authenticated offline replay, conflicts, snapshots and isolation', async (
   op.operationId = randomUUID()
   op.baseVersion = 1
   op.payload.content = 'new'
+  // Simulate a phone reporting JPEG for a PNG, with stale size metadata.
+  const mislabeled = structuredClone(op)
+  mislabeled.payload.files[0].mimeType = 'image/jpeg'
+  mislabeled.payload.files[0].fileSize++
+  const fixed = await call('post', 'sync/push')
+    .send({ operations: [mislabeled] }).expect(200)
+  assert.deepEqual(fixed.body[0].change.data.files, op.payload.files)
   assert.equal((await send()).change.version, 2)
   const snapshot = (await call('post', 'backup/create').expect(200)).body
   await t.test('Android can sign in, refresh and read the web account backup', async () => {
@@ -165,6 +172,11 @@ test('authenticated offline replay, conflicts, snapshots and isolation', async (
   await call('delete', 'devices/' + deviceId).expect(204)
   await call('get', 'sync/status').expect(401)
   access = await login('second_user')
+  const missing = { ...op, operationId: randomUUID(), baseVersion: 0 }
+  await call('post', 'sync/push').send({ operations: [missing] }).expect(422, {
+    error: 'Required image missing.',
+    missingImage: { operationId: missing.operationId, checksum },
+  })
   assert.equal((await call('get', 'sync/pull')).body.changes.length, 0)
   await call('get', 'attachments/' + checksum).expect(404)
   await call('get', 'backup/' + snapshot._id).expect(404)

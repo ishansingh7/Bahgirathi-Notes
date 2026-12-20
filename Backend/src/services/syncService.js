@@ -36,16 +36,24 @@ async function apply(userId, op, session) {
           : { version: 0, data: null },
       }
   }
-  for (const file of data.files || []) {
-    if (
-      !(await File.exists({
-        userId,
-        checksum: file.checksum,
-        size: file.fileSize,
-        mime: file.mimeType,
-      }).session(session))
-    )
-      fail(422, 'Required image missing.')
+  // The upload path verifies the bytes and detects the image format. A phone's
+  // filename or MIME label may disagree with the actual file.
+  const records = new Map()
+  if (data.files?.length) {
+    const stored = await File.find({
+      userId,
+      checksum: { $in: data.files.map(file => file.checksum) },
+    }).session(session).lean()
+    for (const record of stored) records.set(record.checksum, record)
+    data = {
+      ...data,
+      files: data.files.map(file => {
+        const record = records.get(file.checksum)
+        if (!record)
+          fail(422, 'Required image missing.', { operationId, checksum: file.checksum })
+        return { ...file, mimeType: record.mime, fileSize: record.size }
+      }),
+    }
   }
   const user = await User.findByIdAndUpdate(
     userId,
@@ -69,10 +77,7 @@ async function apply(userId, op, session) {
         .session(session)
       if (existing && existing.noteId !== entityId)
         fail(409, 'Attachment belongs to another note.')
-      const record = await File.findOne({
-        userId,
-        checksum: file.checksum,
-      }).session(session)
+      const record = records.get(file.checksum)
       ids.push(file.attachmentId)
       await entities.attachment.updateOne(
         { userId, attachmentId: file.attachmentId },

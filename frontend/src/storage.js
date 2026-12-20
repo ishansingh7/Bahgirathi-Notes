@@ -136,9 +136,11 @@ export async function fileStore(owner, key, blob) {
     ).blob()
   }
   const { db } = openStore(owner)
-  if (!blob) {
-    const cached = await db.blobs.get(key)
-    if (cached) return cached.blob
+  const cached = await db.blobs.get(key)
+  if (cached) {
+    if (!blob) return cached.blob
+    // Reads prefer IndexedDB, so repairs must replace that copy too.
+    return db.blobs.put({ id: key, blob })
   }
   try {
     const root = await navigator.storage.getDirectory()

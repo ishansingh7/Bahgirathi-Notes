@@ -138,7 +138,7 @@ export async function api(
     }
     throw Object.assign(
       Error(error.error || 'Cloud request failed (' + response.status + ').'),
-      { status: response.status },
+      { status: response.status, missingImage: error.missingImage },
     )
   }
   if (response.status === 204 || method === 'HEAD') return
