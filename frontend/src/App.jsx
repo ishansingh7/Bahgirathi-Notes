@@ -28,7 +28,7 @@ import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
 import Welcome from './Welcome'
-import { checkForUpdates } from './updates'
+import { applyUpdate, checkForUpdates } from './updates'
 import { blank, uuid, now } from './local'
 import { fileStore, checksum } from './storage'
 import { useNotes, start, save, sync, download, report } from './sync'
@@ -524,11 +524,29 @@ export default function App() {
   })
   const [page, go] = useState(passwordReset ? 'Account' : 'All notes')
   const [editing, edit] = useState(null)
+  const [release, setRelease] = useState(null)
+  const [later, setLater] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const [updateFailed, setUpdateFailed] = useState(false)
   const { rows, settings, queue, message, ready, busy } = useNotes()
   useEffect(start, [])
   useEffect(() => {
-    if (ready) return checkForUpdates()
+    if (ready) return checkForUpdates((update) => {
+      setRelease(update)
+      setLater(false)
+      setUpdateFailed(false)
+    })
   }, [ready])
+  async function restart() {
+    if (!release || busy || editing || updating) return
+    setUpdating(true)
+    try {
+      await applyUpdate(release)
+    } catch {
+      setUpdating(false)
+      setUpdateFailed(true)
+    }
+  }
   const preference = rows.find(
     (r) => r.type === 'setting' && r.data.title === 'Appearance',
   )
@@ -667,6 +685,11 @@ export default function App() {
                   <Cloud />
                   Backup & sync
                 </button>
+                {release && later && (
+                  <button onClick={() => { setLater(false); navigate('All notes') }}>
+                    <Download /> Update available
+                  </button>
+                )}
               </nav>
               {import.meta.env.HAS_APK && (
                 <nav aria-label="Mobile app" className="mobile-app">
@@ -719,6 +742,24 @@ export default function App() {
           </>
         )}
         <main>
+          {release && !later && !editing && !backup && page !== 'Account' && (
+            <section className="release-notice" aria-label="App update">
+              <div role="status">
+                <strong><Download size={18} /> Update ready</strong>
+                {updateFailed
+                  ? 'Close and reopen Bhagirathi to finish updating.'
+                  : busy
+                    ? 'You can update when your notes finish syncing.'
+                    : 'Restart Bhagirathi to use the latest version.'}
+              </div>
+              <div className="line">
+                <button disabled={updating} onClick={() => setLater(true)}>Later</button>
+                <button className="primary" disabled={busy || updating} onClick={restart}>
+                  {updating ? 'Updating…' : 'Update now'}
+                </button>
+              </div>
+            </section>
+          )}
           {message && <div role="status">{message}</div>}
           {page === 'Account' ? (
             <Account

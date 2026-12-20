@@ -32,6 +32,7 @@ export async function stage(updater, storage, request) {
   const result = await updater.download({ url: source + checksum + '.zip', version, checksum })
   if (result.checksum !== checksum || result.version !== version) return
   storage.setItem(staged, JSON.stringify({ id: result.id, version }))
+  return version
 }
 
 let plugin
@@ -42,17 +43,46 @@ export async function beforeLaunch() {
     await activate(plugin, localStorage)
 }
 
-export function checkForUpdates() {
+export function checkForUpdates(onReady) {
   let checking = false
+  let stopped = false
+  let registration
+  let installing
+  let announced
+  function announce(update) {
+    if (!stopped && update && update !== announced) {
+      announced = update
+      onReady(update)
+    }
+  }
+  function installed() {
+    if (installing?.state === 'installed' && navigator.serviceWorker.controller)
+      announce(installing)
+  }
+  function watchInstall() {
+    installing?.removeEventListener('statechange', installed)
+    installing = registration.installing
+    installing?.addEventListener('statechange', installed)
+    installed()
+  }
+  async function watchWebApp() {
+    const current = await navigator.serviceWorker.ready
+    if (stopped) return
+    registration = current
+    registration.addEventListener('updatefound', watchInstall)
+    watchInstall()
+    announce(registration.waiting)
+    await check()
+  }
   async function check() {
-    if (document.hidden || !navigator.onLine || checking) return
+    if (stopped || document.hidden || !navigator.onLine || checking) return
     checking = true
     try {
       if (plugin) {
         if ((await plugin.getBuiltinVersion()).version === nativeVersion)
-          await stage(plugin, localStorage, fetch)
-      } else if (navigator.serviceWorker) {
-        await (await navigator.serviceWorker.getRegistration())?.update()
+          announce(await stage(plugin, localStorage, fetch))
+      } else if (registration) {
+        await registration.update()
       }
     } catch {
       // Stay on the working version offline or during an interrupted deployment.
@@ -61,13 +91,40 @@ export function checkForUpdates() {
     }
   }
   if (plugin) plugin.notifyAppReady().then(check).catch(console.warn)
-  else check()
-  const timer = setInterval(check, 30 * 60 * 1000)
+  else if (navigator.serviceWorker) watchWebApp().catch(console.warn)
+  const timer = setInterval(check, 5 * 60 * 1000)
   window.addEventListener('online', check)
   document.addEventListener('visibilitychange', check)
   return () => {
+    stopped = true
+    registration?.removeEventListener('updatefound', watchInstall)
+    installing?.removeEventListener('statechange', installed)
     clearInterval(timer)
     window.removeEventListener('online', check)
     document.removeEventListener('visibilitychange', check)
   }
+}
+
+export async function applyUpdate(update) {
+  if (typeof update === 'string') {
+    // beforeLaunch activates the verified native bundle before rendering.
+    if (JSON.parse(localStorage.getItem(staged))?.version !== update)
+      throw new Error('Update is no longer available.')
+  } else if (update.state !== 'activated') {
+    await new Promise((resolve, reject) => {
+      function finish() {
+        clearTimeout(timeout)
+        update.removeEventListener('statechange', changed)
+        if (update.state === 'activated') resolve()
+        else reject(new Error('Update could not be activated.'))
+      }
+      function changed() {
+        if (['activated', 'redundant'].includes(update.state)) finish()
+      }
+      const timeout = setTimeout(finish, 15000)
+      update.addEventListener('statechange', changed)
+      update.postMessage({ type: 'SKIP_WAITING' })
+    })
+  }
+  location.reload()
 }

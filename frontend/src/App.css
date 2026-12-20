@@ -497,6 +497,35 @@ p {
   margin-left: 0;
   text-transform: uppercase;
 }
+.release-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--tint);
+  padding: 16px;
+}
+.release-notice [role='status'] {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.release-notice strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.release-notice .line {
+  margin: 0 0 0 auto;
+}
 .web-install summary {
   cursor: pointer;
   padding: 10px 0;
