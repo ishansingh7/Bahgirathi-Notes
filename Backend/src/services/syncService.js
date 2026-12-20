@@ -128,6 +128,39 @@ async function apply(userId, op, session) {
   await Processed.create([{ ...key, seq: user.cursor }], { session })
   return { operationId, change }
 }
-const push = (uid, op) =>
-  mongoose.connection.transaction((session) => apply(uid, op, session))
-module.exports = { apply, push }
+const waiting = new Map()
+
+// Subscribe before checking MongoDB so a commit during the read cannot be lost.
+async function waitForChange(uid, after, res) {
+  const key = String(uid)
+  const listeners = waiting.get(key) || new Set()
+  waiting.set(key, listeners)
+  let wake
+  const pending = new Promise(resolve => { wake = resolve })
+  const notify = seq => { if (seq > after) wake(seq) }
+  const close = () => wake(after)
+  listeners.add(notify)
+  res.once('close', close)
+  const timer = setTimeout(close, 18000)
+  try {
+    const user = await User.findById(uid).select('cursor').lean()
+    if (!user) fail(401, 'Account unavailable.')
+    if (user.cursor !== after) return user.cursor
+    // The next request checks MongoDB again after a timeout or server restart.
+    return await pending
+  } finally {
+    clearTimeout(timer)
+    res.off('close', close)
+    listeners.delete(notify)
+    if (!listeners.size) waiting.delete(key)
+  }
+}
+
+async function push(uid, op) {
+  const result = await mongoose.connection.transaction(session => apply(uid, op, session))
+  if (result.change) {
+    for (const notify of waiting.get(String(uid)) || []) notify(result.change.seq)
+  }
+  return result
+}
+module.exports = { apply, push, waitForChange }

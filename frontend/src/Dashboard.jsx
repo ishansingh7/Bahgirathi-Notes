@@ -10,7 +10,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { owner, deviceId, api, login, logout, prepareLogin } from './api'
-import { read, resolve } from './local'
+import { configure, read, resolve } from './local'
 import {
   useNotes,
   sync,
@@ -102,6 +102,8 @@ export function Account({ back, resetFor, passwordReset }) {
       timeout = setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), 25000)
       await login(input.username, input.password, async (userId) => {
         setPhase('Preparing your notes…')
+        // A previous expired session may have paused automatic transfers.
+        await configure(userId, { blocked: false })
         const local = useNotes.getState()
         const rows = owner === 'guest' && local.ready ? local.rows : (await read('guest')).rows
         const guest = rows.filter((r) => !r.data.purged)

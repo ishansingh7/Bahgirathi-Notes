@@ -126,10 +126,11 @@ export async function api(
     body: key ? body : JSON.stringify(body),
     credentials: native ? 'omit' : 'include',
     signal: signal ?? AbortSignal.timeout(60000),
+    cache: 'no-store',
   })
   if (response.status === 401 && retry && personal) {
     await refresh()
-    return api(path, body, method, false, key)
+    return api(path, body, method, false, key, signal)
   }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))

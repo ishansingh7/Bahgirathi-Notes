@@ -179,7 +179,9 @@ try {
   await page.getByText('Browse', { exact: true }).waitFor()
   expect(missingImageResponses).toBe(1)
   expect(recoveredUploads).toBe(1)
-  await checkAndroid(browser, server.address().port, credentials)
+  await click(page, 'Back to notes')
+  await checkAndroid(browser, server.address().port, credentials, page)
+  await click(page, 'Profile')
   const second = await browser.newPage({
     viewport: { width: 390, height: 844 },
   })

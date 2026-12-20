@@ -55,6 +55,7 @@ app.get('/api/health', (req, res) => {
   const connected = require('mongoose').connection.readyState === 1
   res
     .set('X-Bhagirathi-Service', 'api')
+    .set('X-Bhagirathi-Sync', 'long-poll')
     .status(connected ? 200 : 503)
     .json({ status: connected ? 'ready' : 'unavailable' })
 })

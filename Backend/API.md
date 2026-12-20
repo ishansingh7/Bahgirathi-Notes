@@ -51,6 +51,8 @@ The payload represents the complete entity, including flags for pin, archive, de
 
 GET `sync/pull?cursor=0` returns changes, cursor and more in ascending server sequence, up to 25 rows. Persist the cursor only with applied changes. GET `sync/status` returns cursor, image bytes, username, fullName, days and retain. Add `?brief=1` for cursor only.
 
+GET `sync/status?brief=1&after=42` waits up to 18 seconds for a committed change to the signed-in account when its cursor is 42. It returns immediately when the cursor already differs. Use the returned cursor as a signal to pull from the last locally applied cursor. Reconnect after each response to catch changes committed on another server.
+
 ## Attachments
 
 POST `attachments/upload` accepts application/octet-stream with the SHA-256 hex digest in X-Checksum. Upload before referencing it in a note. Each files entry carries attachmentId UUID, checksum, fileName, fileSize and mimeType. GET or HEAD `attachments/:checksum` accesses the original. GET `attachments/:checksum/thumbnail` retrieves a WebP preview. DELETE `attachments/:checksum` removes an unreferenced upload. Versions reference user-scoped content hashes.

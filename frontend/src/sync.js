@@ -43,7 +43,7 @@ let timer,
   active,
   paused = false,
   failures = 0
-export function schedule(ms = 1200) {
+export function schedule(ms = 250) {
   clearTimeout(timer)
   timer = setTimeout(() => sync(false), ms)
 }
@@ -206,6 +206,7 @@ async function pushBatch(batch, rejected) {
         return
       }
       const op = pending[index]
+      let rejection = err
       const file = op.payload.files?.find(f => f.checksum === missing.checksum)
       if (file && !repaired.has(file.checksum)) {
         repaired.add(file.checksum)
@@ -214,10 +215,10 @@ async function pushBatch(batch, rejected) {
           continue
         } catch (uploadError) {
           if (uploadError.status !== 422) throw uploadError
-          err = uploadError
+          rejection = uploadError
         }
       }
-      await reject(op, err)
+      await reject(op, rejection)
       pending.splice(index, 1)
     }
   }
@@ -363,7 +364,71 @@ export function pause() {
   paused = true
   return update({ auto: false })
 }
+// Wait outside the sync lock so a local save can still push immediately.
+function watchChanges() {
+  if (owner === 'guest') return () => {}
+  let request, next
+  function allowed() {
+    const { ready, busy, settings } = state()
+    const type = navigator.connection?.type
+    return ready && !busy && !document.hidden && navigator.onLine &&
+      settings.enabled && settings.auto && !settings.blocked && !failures &&
+      !(settings.wifi && type && type !== 'wifi')
+  }
+  function stop() {
+    clearTimeout(next)
+    next = undefined
+    request?.abort()
+    request = undefined
+  }
+  function check() {
+    if (!allowed()) return stop()
+    if (!request && !next) next = setTimeout(listen, 500)
+  }
+  async function listen() {
+    next = undefined
+    if (!allowed()) return
+    const controller = new AbortController()
+    request = controller
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    const started = Date.now()
+    const cursor = state().settings.cursor
+    let delay = 100
+    try {
+      const status = await api(
+        'sync/status?brief=1&after=' + cursor, undefined,
+        'GET', true, undefined, controller.signal,
+      )
+      if (controller.signal.aborted || !allowed()) return
+      if (status.cursor > state().settings.cursor) schedule(0)
+      // Older API versions return immediately. Avoid a tight request loop.
+      if (Date.now() - started < 1000) delay = 4000
+    } catch (error) {
+      if (request !== controller) return
+      delay = error.status === 429 ? 60000 : 10000
+    } finally {
+      clearTimeout(timeout)
+      if (request === controller) {
+        request = undefined
+        if (allowed()) next = setTimeout(listen, delay)
+      }
+    }
+  }
+  const unsubscribe = useNotes.subscribe(check)
+  window.addEventListener('offline', check)
+  document.addEventListener('visibilitychange', check)
+  navigator.connection?.addEventListener?.('change', check)
+  check()
+  return () => {
+    unsubscribe()
+    window.removeEventListener('offline', check)
+    document.removeEventListener('visibilitychange', check)
+    navigator.connection?.removeEventListener?.('change', check)
+    stop()
+  }
+}
 export function start() {
+  const stopWatching = watchChanges()
   reload()
     .then(() => {
       const warning = sessionStorage.getItem('importWarning')
@@ -383,6 +448,7 @@ export function start() {
     if (!document.hidden && state().settings.enabled && !failures) sync(false)
   }, 60000)
   return () => {
+    stopWatching()
     clearInterval(poll)
     clearTimeout(timer)
     window.removeEventListener('online', resume)

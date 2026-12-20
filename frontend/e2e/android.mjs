@@ -4,7 +4,7 @@ import { preview } from 'vite'
 
 // Run the actual mobile build and Capacitor JS proxies. Only the Android
 // bridge is simulated. Sessions and SQLite files survive WebView reloads.
-export async function checkAndroid(browser, apiPort, credentials) {
+export async function checkAndroid(browser, apiPort, credentials, web) {
   const host = 'http://127.0.0.1:4322'
   const mobile = await preview({
     build: { outDir: 'dist-mobile' },
@@ -95,6 +95,20 @@ export async function checkAndroid(browser, apiPort, credentials) {
     await expect(page.getByRole('dialog')).toContainText('Sample User', { timeout: 10000 })
     await click('Skip for now')
     await page.getByText('Offline edit').waitFor()
+    // Keep both clients open. Neither may need reload or manual refresh.
+    const edit = async (client, text) => {
+      await client.getByText('Offline draft').click()
+      await client.getByLabel('Note text').fill(text)
+      await client.getByRole('button', {name: 'Save note', exact: true}).click()
+    }
+    await page.waitForTimeout(1100)
+    await edit(web, 'Live from browser')
+    await expect(page.locator('.card')).toContainText('Live from browser', {timeout: 8000})
+    await edit(page, 'Live from Android')
+    await expect(web.locator('.card')).toContainText('Live from Android', {timeout: 8000})
+    await edit(web, 'Offline edit')
+    await expect(page.locator('.card')).toContainText('Offline edit', {timeout: 8000})
+    console.log('PASS live browser to Android and Android to browser without refresh')
     expect(secure.size).toBe(1)
     const [first] = secure.values()
     expect(await page.evaluate(() => localStorage.getItem('refresh'))).toBeNull()
