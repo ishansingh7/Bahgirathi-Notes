@@ -6,7 +6,7 @@ Use the repository root for Vercel and the Backend folder for Render. No VPS, Do
 | --- | --- | --- |
 | Render | MONGODB_URI | Atlas driver URI with /bhagirathi before the query string |
 | Render | APP_ORIGIN | `https://your-project.vercel.app,https://localhost` |
-| Vercel | RENDER_API_ORIGIN | `https://your-api.onrender.com` |
+| Vercel, optional override | RENDER_API_ORIGIN | `https://bhagirathi-api.onrender.com` |
 | Windows, optional Android override | VITE_API_ORIGIN in frontend/.env.mobile.local | Same HTTPS Render origin |
 
 Replace example hosts with your real hostnames. No trailing slash, paths or /api in origins. The Blueprint generates JWT_SECRET privately on Render. Copy no secrets to Vercel or Android. Keep the same JWT_SECRET across deployments.
@@ -51,7 +51,7 @@ Atlas starts empty. Existing accounts and local MongoDB data are not automatical
 ## 4. Create the website on Vercel
 
 1. [Import the same repository](https://vercel.com/new). Choose **Other**, Node 24 and root **./**. Do not select frontend as the root. The website needs access to mobile/release and the root [vercel.ts](vercel.ts).
-2. Before deploying, set **RENDER_API_ORIGIN** to your actual Render service URL in Vercel project environment variables. Use the production environment and any environments you intend to build. No /api suffix. Missing or malformed URLs stop the build intentionally. Leave VITE_API_ORIGIN unset on Vercel.
+2. The website and Android updates default to `https://bhagirathi-api.onrender.com`. To use a different Render service, set **RENDER_API_ORIGIN** in each applicable Vercel environment. A missing or blank value uses the default. A trailing /api is removed automatically. Leave VITE_API_ORIGIN unset on Vercel.
 3. Keep build overrides off. The config installs frontend dependencies, builds the web app, publishes frontend/dist, and [rewrites /api requests](https://vercel.com/docs/routing/rewrites) to Render. Browser requests and refresh cookies stay on the website domain.
 4. Click Deploy. Copy the stable production URL from Domains. In Render -> Environment change APP_ORIGIN to the **exact** production origin followed by `,https://localhost`. Save and redeploy Render. Do not use a wildcard for preview domains. Add only trusted extra origins if needed.
 5. Open https://YOUR-PROJECT.vercel.app/api/health. It must return the same readiness response as Render. After changing Vercel variables, redeploy Vercel to rebuild the rewrite.

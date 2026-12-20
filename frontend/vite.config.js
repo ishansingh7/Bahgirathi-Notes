@@ -2,6 +2,7 @@
 import { existsSync, copyFileSync, mkdirSync, createReadStream } from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { apiOrigin } from './api-origin.js'
 export default defineConfig(() => {
   const apk = new URL('../mobile/release/Bhagirathi.apk', import.meta.url)
   const download = existsSync(apk)
@@ -12,16 +13,9 @@ export default defineConfig(() => {
   }
   // The web rewrite and Capacitor use the same public production API.
   const origin =
-    (process.env.VERCEL === '1'
-      ? process.env.RENDER_API_ORIGIN?.trim().replace(/\/$/, '')
-      : loadEnv('mobile', process.cwd()).VITE_API_ORIGIN?.trim()) ||
-    'https://bhagirathi-api.onrender.com'
-  if (
-    origin &&
-    (!origin.startsWith('https://') || new URL(origin).origin !== origin)
-  ) {
-    throw Error('Use an HTTPS API origin without a path or trailing slash')
-  }
+    process.env.VERCEL === '1'
+      ? apiOrigin(process.env.RENDER_API_ORIGIN)
+      : apiOrigin(loadEnv('mobile', process.cwd()).VITE_API_ORIGIN, 'VITE_API_ORIGIN')
   return {
     define: {
       'import.meta.env.HAS_APK': JSON.stringify(download),

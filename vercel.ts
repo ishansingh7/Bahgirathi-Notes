@@ -1,13 +1,7 @@
 // Run Vercel from the repository root so Vite can package the signed APK.
-const origin = process.env.RENDER_API_ORIGIN?.trim().replace(/\/$/, '')
-if (
-  !origin ||
-  !URL.canParse(origin) ||
-  new URL(origin).origin !== origin ||
-  !origin.startsWith('https://')
-) {
-  throw new Error('Set RENDER_API_ORIGIN to the HTTPS Render URL without /api.')
-}
+import { apiOrigin } from './frontend/api-origin.js'
+
+const origin = apiOrigin(process.env.RENDER_API_ORIGIN)
 
 // Keep the whole rule dynamic so import-time parsing cannot pick up only source.
 function apiRewrites(apiOrigin: string) {

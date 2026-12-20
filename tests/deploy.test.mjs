@@ -35,7 +35,18 @@ const require = createRequire(
   new URL('../Backend/package.json', import.meta.url),
 )
 
-test('Vercel routes /api to Render, without changing the API path', async () => {
+test('Vercel routes /api to Render, without changing the API path', async (t) => {
+  const original = process.env.RENDER_API_ORIGIN
+  t.after(() => {
+    if (original === undefined) delete process.env.RENDER_API_ORIGIN
+    else process.env.RENDER_API_ORIGIN = original
+  })
+  for (const [index, value] of [undefined, '', '   ', 'https://bhagirathi-api.onrender.com/api/'].entries()) {
+    if (value === undefined) delete process.env.RENDER_API_ORIGIN
+    else process.env.RENDER_API_ORIGIN = value
+    const { config } = await import('../vercel.ts?default=' + index)
+    assert.equal(config.rewrites[0].destination, 'https://bhagirathi-api.onrender.com/api/:path*')
+  }
   process.env.RENDER_API_ORIGIN = 'https://example.onrender.com/'
   const { config } = await import('../vercel.ts?valid')
   assert.equal(config.outputDirectory, 'frontend/dist')
@@ -46,9 +57,9 @@ test('Vercel routes /api to Render, without changing the API path', async () => 
     },
   ])
   for (const [index, invalid] of [
-    '',
     'http://localhost',
-    'https://example.org/api',
+    'https://example.org/other',
+    'https://example.org?key=value',
     'https://user:pass@example.org',
   ].entries()) {
     process.env.RENDER_API_ORIGIN = invalid

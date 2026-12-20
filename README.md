@@ -65,7 +65,7 @@ Follow [DEPLOY.md](DEPLOY.md). Browser requests use the same-origin /api route t
 
 Use provider-managed database backup and point-in-time recovery where available. Configure and test this separately in Atlas, including GridFS collections, with a restore into an isolated cluster. The app scheduler creates logical snapshots inside the same database. It cannot recover a lost cluster. No live provider settings were changed.
 
-Android uses the same accounts and backup API as the website. Vercel supplies RENDER_API_ORIGIN for both. Local Android builds default to https://bhagirathi-api.onrender.com. To change that public origin, set VITE_API_ORIGIN in frontend/.env.mobile.local without a trailing slash or /api. Include https://localhost alongside your website in the production backend APP_ORIGIN.
+Android uses the same accounts and backup API as the website. Both default to https://bhagirathi-api.onrender.com. Set RENDER_API_ORIGIN on Vercel only to override the default. To change that public origin, set VITE_API_ORIGIN in frontend/.env.mobile.local without a trailing slash or /api. Include https://localhost alongside your website in the production backend APP_ORIGIN.
 
 ## Data and recovery
 
