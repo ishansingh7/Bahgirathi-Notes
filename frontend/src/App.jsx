@@ -43,7 +43,7 @@ const views = [
   ['Archive', Archive, (n) => n.archived && !n.deleted],
   ['Trash', Trash2, (n) => n.deleted],
 ]
-function Photo({ file }) {
+function Photo({ file, background = false }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
     let url,
@@ -66,6 +66,8 @@ function Photo({ file }) {
       if (url) URL.revokeObjectURL(url)
     }
   }, [file])
+  if (background)
+    return src ? <img className="note-backdrop" src={src} alt="" /> : null
   return (
     <button
       className="photo"
@@ -86,7 +88,29 @@ function Photo({ file }) {
     </button>
   )
 }
-const backgrounds = ['paper', 'rose', 'sand', 'sage', 'lilac', 'sky', 'peach']
+const backgrounds = [
+  'paper',
+  'rose',
+  'sand',
+  'sage',
+  'lilac',
+  'sky',
+  'peach',
+  'blush',
+  'coral',
+  'lemon',
+  'lime',
+  'mint',
+  'aqua',
+  'periwinkle',
+  'clay',
+  'honey',
+  'olive',
+  'lagoon',
+  'denim',
+  'orchid',
+  'stone',
+]
 const inks = {
   ink: 'Default',
   berry: 'Berry',
@@ -94,9 +118,29 @@ const inks = {
   forest: 'Forest',
   plum: 'Plum',
   umber: 'Umber',
+  crimson: 'Crimson',
+  coralInk: 'Coral',
+  rust: 'Rust',
+  amber: 'Amber',
+  oliveInk: 'Olive',
+  moss: 'Moss',
+  jade: 'Jade',
+  teal: 'Teal',
+  cyan: 'Cyan',
+  cobalt: 'Cobalt',
+  navy: 'Navy',
+  violet: 'Violet',
+  magenta: 'Magenta',
+  cocoa: 'Cocoa',
+  slate: 'Slate',
+}
+// Attachment IDs change during restore, but checksums stay stable.
+function backgroundFile(data) {
+  return data.files?.find((file) => file.checksum === data.backgroundChecksum)
 }
 function noteStyle(data) {
   return {
+    '--photo-opacity': (data.photoOpacity ?? 22) / 100,
     '--note-size': (data.fontSize ?? 16) + 'px',
     '--note-text':
       'var(--' +
@@ -115,19 +159,27 @@ function Editor({ row, close }) {
     el.showModal()
     return () => el.close()
   }, [])
-  async function add(file) {
+  const asBackground = useRef(false)
+  const backdrop = backgroundFile(data)
+  async function add(file, background) {
     if (!file) return
+    warn('')
     wait(true)
     try {
       if (
         !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-        file.size > 12582912 ||
-        data.files.length >= 20
+        !file.size ||
+        file.size > 12582912
       )
         throw Error('Choose up to 20 JPEG, PNG or WebP images, 12 MB each.')
       const key = await checksum(file)
+      const reuse = background && data.files.some((f) => f.checksum === key)
+      if (!reuse && data.files.length >= 20)
+        throw Error('A note can have up to 20 images.')
       await fileStore(owner, key, file)
+      if (reuse) return patch({ backgroundChecksum: key })
       patch({
+        ...(background && { backgroundChecksum: key }),
         files: [
           ...data.files,
           {
@@ -213,6 +265,9 @@ function Editor({ row, close }) {
       </header>
       <div className="studio">
         <section className="sheet">
+          {backdrop && (
+            <Photo background key={backdrop.checksum} file={backdrop} />
+          )}
           <div className="writing">
             <div className="dateline">
               <CalendarDays size={16} />
@@ -247,9 +302,13 @@ function Editor({ row, close }) {
                       <Photo file={f} />
                       <button
                         title="Remove image"
-                        onClick={() =>
-                          patch({ files: data.files.filter((x) => x !== f) })
-                        }
+                        disabled={busy}
+                        onClick={() => {
+                          const files = data.files.filter((x) => x !== f)
+                          if (backdrop && !backgroundFile({ ...data, files }))
+                            patch({ files, backgroundChecksum: null })
+                          else patch({ files })
+                        }}
                       >
                         <X size={16} />
                       </button>
@@ -274,14 +333,17 @@ function Editor({ row, close }) {
               type="file"
               accept="image/jpeg,image/png,image/webp"
               onChange={(e) => {
-                add(e.target.files[0])
+                add(e.target.files[0], asBackground.current)
                 e.target.value = ''
               }}
             />
             <button
               title="Add image"
               disabled={busy}
-              onClick={() => filePicker.current.click()}
+              onClick={() => {
+                asBackground.current = false
+                filePicker.current.click()
+              }}
             >
               <ImagePlus />
               Image
@@ -358,11 +420,25 @@ function Editor({ row, close }) {
               </label>
             </div>
             <div
-              className="line swatches"
+              className="swatches ink-swatches"
               role="group"
-              aria-label="Note background"
+              aria-label="Ink palette"
             >
-              <span>Background</span>
+              {Object.entries(inks).map(([key, name]) => (
+                <button
+                  key={key}
+                  className="dot"
+                  title={'Text ' + name}
+                  style={{ backgroundColor: 'var(--' + key + ')' }}
+                  aria-pressed={(data.textColor ?? 'ink') === key}
+                  onClick={() => patch({ textColor: key })}
+                >
+                  {(data.textColor ?? 'ink') === key && <Check />}
+                </button>
+              ))}
+            </div>
+            <div className="swatches" role="group" aria-label="Note background">
+              <span>Background color</span>
               {backgrounds.map((c) => (
                 <button
                   key={c}
@@ -374,6 +450,60 @@ function Editor({ row, close }) {
                   {data.color === c && <Check />}
                 </button>
               ))}
+            </div>
+            <div className="photo-options">
+              <span>Photo background</span>
+              <button
+                className="choose-photo"
+                disabled={busy}
+                onClick={() => {
+                  asBackground.current = true
+                  filePicker.current.click()
+                }}
+              >
+                <ImagePlus />
+                {backdrop ? 'Change photo' : 'Choose photo'}
+              </button>
+              {!!data.files.length && (
+                <select
+                  aria-label="Background photo"
+                  value={backdrop?.checksum ?? ''}
+                  onChange={(e) =>
+                    patch({ backgroundChecksum: e.target.value || null })
+                  }
+                >
+                  <option value="">No photo</option>
+                  {[
+                    ...new Map(data.files.map((f) => [f.checksum, f])).values(),
+                  ].map((f) => (
+                    <option key={f.checksum} value={f.checksum}>
+                      {f.fileName}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {backdrop && (
+                <>
+                  <label>
+                    Opacity
+                    <input
+                      type="range"
+                      min="5"
+                      max="65"
+                      step="1"
+                      value={data.photoOpacity ?? 22}
+                      onChange={(e) =>
+                        patch({ photoOpacity: Number(e.target.value) })
+                      }
+                    />
+                    {data.photoOpacity ?? 22}%
+                  </label>
+                  <small>
+                    Choose No photo to keep the image as an attachment.
+                  </small>
+                </>
+              )}
+              {error && <small role="alert">{error}</small>}
             </div>
           </div>
 
@@ -472,7 +602,11 @@ function Card({ row, edit }) {
       ]
   return (
     <article className={'card ' + n.color} style={noteStyle(n)}>
-      {n.files?.[0] && <Photo file={n.files[0]} />}
+      {backgroundFile(n) ? (
+        <Photo background key={n.backgroundChecksum} file={backgroundFile(n)} />
+      ) : (
+        n.files?.[0] && <Photo file={n.files[0]} />
+      )}
       <button className="open" disabled={n.deleted} onClick={edit}>
         <strong>{n.title || 'Untitled'}</strong>
         {n.contentType !== 'checklist' && <span>{n.content}</span>}

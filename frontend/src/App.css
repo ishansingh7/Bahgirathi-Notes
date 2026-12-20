@@ -255,6 +255,21 @@ p {
   --forest: #146344;
   --plum: #63379a;
   --umber: #85410e;
+  --crimson: #ad1436;
+  --coralInk: #a03829;
+  --rust: #93421a;
+  --amber: #805400;
+  --oliveInk: #606414;
+  --moss: #386416;
+  --jade: #00644e;
+  --teal: #006466;
+  --cyan: #075e79;
+  --cobalt: #244db2;
+  --navy: #253366;
+  --violet: #6331ba;
+  --magenta: #991477;
+  --cocoa: #573427;
+  --slate: #404f60;
 }
 .app.dark {
   --berry: #ffadc3;
@@ -262,6 +277,21 @@ p {
   --forest: #95e6bd;
   --plum: #d9baff;
   --umber: #ffc193;
+  --crimson: #ff939e;
+  --coralInk: #ffab96;
+  --rust: #ffb782;
+  --amber: #ffd376;
+  --oliveInk: #dce580;
+  --moss: #b4e783;
+  --jade: #76efb2;
+  --teal: #72e3d8;
+  --cyan: #85e4fa;
+  --cobalt: #9db6ff;
+  --navy: #b4c6ef;
+  --violet: #b7a2ff;
+  --magenta: #ffa4e3;
+  --cocoa: #e2b59e;
+  --slate: #cad5e3;
 }
 .sky {
   --tone: #69bdfa;
@@ -280,6 +310,35 @@ p {
 }
 .lilac {
   --tone: #c1a2ff;
+}
+.blush { --tone: #ffbee6; }
+.coral { --tone: #ff7266; }
+.lemon { --tone: #ffea54; }
+.lime { --tone: #bde360; }
+.mint { --tone: #55efbb; }
+.aqua { --tone: #55dbea; }
+.periwinkle { --tone: #8a9fff; }
+.clay { --tone: #c38065; }
+.honey { --tone: #e8a62d; }
+.olive { --tone: #9ba752; }
+.lagoon { --tone: #219b9e; }
+.denim { --tone: #4976be; }
+.orchid { --tone: #cc6ed7; }
+.stone { --tone: #97a2ae; }
+.sheet, .workspace .card {
+  position: relative;
+  isolation: isolate;
+}
+.note-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  z-index: -1;
+  opacity: var(--photo-opacity);
+  pointer-events: none;
 }
 .workspace .card {
   background: color-mix(in srgb, var(--tone, var(--paper)) 23%, var(--paper));

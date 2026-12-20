@@ -14,8 +14,11 @@ const data = z
     contentType: z.enum(['text', 'checklist']).optional(),
     color: z.string().max(24).optional(),
     textColor: z
-      .enum(['ink', 'berry', 'ocean', 'forest', 'plum', 'umber'])
+      .enum(['ink', 'berry', 'ocean', 'forest', 'plum', 'umber',
+        'crimson', 'coralInk', 'rust', 'amber', 'oliveInk', 'moss', 'jade', 'teal', 'cyan', 'cobalt', 'navy', 'violet', 'magenta', 'cocoa', 'slate'])
       .optional(),
+    backgroundChecksum: file.shape.checksum.nullable().optional(),
+    photoOpacity: z.number().int().min(5).max(65).optional(),
     fontSize: z.number().int().min(12).max(36).optional(),
     pinned: z.boolean().optional(),
     favorite: z.boolean().optional(),

@@ -83,9 +83,13 @@ try {
   await page.getByPlaceholder('Title').fill('Offline draft')
   await page.getByLabel('Font size').selectOption('24')
   await page.getByLabel('Text color').selectOption('ocean')
-  await click(page, 'Background sage')
+  await expect(page.locator('.ink-swatches button')).toHaveCount(21)
+  await click(page, 'Text Cobalt')
+  await click(page, 'Background mint')
   await page.getByPlaceholder('Start writing…').fill('First version')
-  await page.locator('input[type=file]').setInputFiles({
+  const picker = page.waitForEvent('filechooser')
+  await click(page, 'Choose photo')
+  await (await picker).setFiles({
     name: 'pixel.png',
     mimeType: 'image/png',
     buffer: await require('sharp')({
@@ -94,7 +98,11 @@ try {
       .png()
       .toBuffer(),
   })
-  await page.locator('.editor img').waitFor()
+  await page.locator('.sheet .note-backdrop').waitFor()
+  await page.locator('.photo-options input').fill('35')
+  await page.getByLabel('Background photo').selectOption('')
+  await expect(page.locator('.sheet .note-backdrop')).toHaveCount(0)
+  await page.getByLabel('Background photo').selectOption({ label: 'pixel.png' })
   await click(page, 'Save note')
   await page.locator('.card').getByText('Offline draft').waitFor()
   const times = await page.evaluate(async () => {
@@ -119,6 +127,7 @@ try {
   await page.context().setOffline(true)
   await page.reload()
   await page.getByText('Offline draft').click()
+  await expect(page.locator('.sheet .note-backdrop')).toHaveCSS('opacity', '0.35')
   await page.getByPlaceholder('Start writing…').fill('Offline edit')
   await click(page, 'Save note')
   await page.locator('.card').getByText('Offline edit').waitFor()
@@ -189,14 +198,14 @@ try {
   await expect(second.locator('body')).toHaveJSProperty('scrollWidth', 390)
   await click(second, 'Back to notes')
   await second.getByText('Offline edit').waitFor()
-  await second.locator('.card img').waitFor()
-  await expect(second.locator('.card.sage .open span')).toHaveCSS(
+  await expect(second.locator('.card .note-backdrop')).toHaveCSS('opacity', '0.35', { timeout: 15000 })
+  await expect(second.locator('.card.mint .open span')).toHaveCSS(
     'font-size',
     '24px',
   )
-  await expect(second.locator('.card.sage .open span')).toHaveCSS(
+  await expect(second.locator('.card.mint .open span')).toHaveCSS(
     'color',
-    'rgb(18, 85, 146)',
+    'rgb(36, 77, 178)',
   )
   // Two independent clients modify the same server version.
   await click(page, 'Back to notes')
