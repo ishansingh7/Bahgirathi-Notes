@@ -33,7 +33,8 @@ import { owner } from './api'
 import { device } from './deviceReminders'
 import { native, showInstaller } from './platform'
 import Welcome from './Welcome'
-import { applyUpdate, checkForUpdates } from './updates'
+import { applyUpdate, checkForUpdates, installerUrl } from './updates'
+import { nativeVersion } from './update-version'
 import { blank, uuid, now } from './local'
 import { fileStore, checksum } from './storage'
 import { useNotes, start, save, sync, download, report } from './sync'
@@ -876,6 +877,14 @@ export default function App() {
                   </button>
                 )}
               </nav>
+              {native && (
+                <nav aria-label="Android version" className="mobile-app">
+                  <small>Android v{nativeVersion}</small>
+                  <a className="apk" href={installerUrl}>
+                    <Smartphone size={20} /> Download latest APK <Download size={17} />
+                  </a>
+                </nav>
+              )}
               {showInstaller && (
                 <nav aria-label="Mobile app" className="mobile-app">
                   <small>Mobile app</small>
@@ -931,7 +940,9 @@ export default function App() {
             <section className="release-notice" aria-label="App update">
               <div role="status">
                 <strong><Download size={18} /> Update ready</strong>
-                {updateFailed
+                {release.installer
+                  ? 'Android v' + release.installer + ' requires an app update. Open the downloaded APK and choose Update. Keep Bhagirathi installed to preserve local data.'
+                  : updateFailed
                   ? 'Close and reopen Bhagirathi to finish updating.'
                   : busy
                     ? 'You can update when your notes finish syncing.'
@@ -939,9 +950,13 @@ export default function App() {
               </div>
               <div className="line">
                 <button disabled={updating} onClick={() => setLater(true)}>Later</button>
-                <button className="primary" disabled={busy || updating} onClick={restart}>
-                  {updating ? 'Updating…' : 'Update now'}
-                </button>
+                {release.installer ? (
+                  <a className="installer-link" href={installerUrl}>Download Android update</a>
+                ) : (
+                  <button className="primary" disabled={busy || updating} onClick={restart}>
+                    {updating ? 'Updating…' : 'Update now'}
+                  </button>
+                )}
               </div>
             </section>
           )}

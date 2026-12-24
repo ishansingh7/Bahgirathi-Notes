@@ -1,6 +1,7 @@
 import { nativeVersion } from './update-version.js'
 
 const source = 'https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/'
+export const installerUrl = new URL('../downloads/Bhagirathi.apk', source).href
 const staged = 'update:staged:' + nativeVersion
 const attempted = 'update:attempted:' + nativeVersion
 
@@ -16,7 +17,7 @@ export async function activate(updater, storage) {
   await updater.set({ id })
 }
 
-export async function stage(updater, storage, request) {
+export async function stage(updater, storage, request, builtinChecksum) {
   const pending = JSON.parse(storage.getItem(staged) || 'null')
   const response = await request(source + 'latest.json', {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
@@ -24,12 +25,23 @@ export async function stage(updater, storage, request) {
   if (!response.ok) return
   const release = await response.json()
   const { checksum } = release
-  if (release.nativeVersion !== nativeVersion || typeof checksum !== 'string' ||
+  if (typeof checksum !== 'string' ||
       !/^[a-f0-9]{64}$/.test(checksum)) return
+  if (release.nativeVersion !== nativeVersion) {
+    // A web bundle cannot install Android permissions or Java plugins.
+    const target = release.nativeVersion
+    if (typeof target !== 'string' || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(target)) return
+    const installed = nativeVersion.split('.').map(Number)
+    const next = target.split('.').map(Number)
+    const index = next.findIndex((value, i) => value !== installed[i])
+    if (index >= 0 && next[index] > installed[index]) return { installer: target }
+    return
+  }
   const version = nativeVersion + '-web.' + checksum
   if (pending?.version === version) return
   const { bundle } = await updater.current()
-  if (bundle.version === version || storage.getItem(attempted) === version) {
+  if ((bundle.id === 'builtin' && checksum === builtinChecksum) ||
+      bundle.version === version || storage.getItem(attempted) === version) {
     if (pending) storage.removeItem(staged)
     return
   }
@@ -42,11 +54,15 @@ export async function stage(updater, storage, request) {
 }
 
 let plugin
+let builtinChecksum
 export async function beforeLaunch() {
   const { CapacitorUpdater } = await import('@capgo/capacitor-updater')
   plugin = CapacitorUpdater
   if ((await plugin.getBuiltinVersion()).version === nativeVersion)
     await activate(plugin, localStorage)
+  builtinChecksum = await fetch('/builtin-checksum.txt')
+    .then(response => response.ok ? response.text() : '')
+    .catch(() => '')
 }
 
 export function checkForUpdates(onReady) {
@@ -56,6 +72,7 @@ export function checkForUpdates(onReady) {
   let installing
   let announced
   function announce(update) {
+    if (update?.installer && update.installer === announced?.installer) return
     if (!stopped && update && update !== announced) {
       announced = update
       onReady(update)
@@ -86,7 +103,7 @@ export function checkForUpdates(onReady) {
     try {
       if (plugin) {
         if ((await plugin.getBuiltinVersion()).version === nativeVersion)
-          announce(await stage(plugin, localStorage, fetch))
+          announce(await stage(plugin, localStorage, fetch, builtinChecksum))
       } else if (registration) {
         await registration.update()
       }

@@ -47,6 +47,8 @@ async function copyShared(dir = '') {
 await copyShared()
 const zip = zipSync(files, { level: 6, mtime: new Date(2020, 0, 1) })
 const checksum = createHash('sha256').update(zip).digest('hex')
+// Only the APK needs this marker. Downloaded bundles have a version in Capacitor.
+await writeFile(join(mobile, 'builtin-checksum.txt'), checksum)
 const dir = join(web, 'mobile-updates')
 await mkdir(dir, { recursive: true })
 await writeFile(join(dir, checksum + '.zip'), zip)

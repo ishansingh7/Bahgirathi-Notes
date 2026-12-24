@@ -11,6 +11,7 @@ test('the published update matches the native build and checksum', async () => {
   const release = JSON.parse(await readFile(dir + 'latest.json'))
   const gradle = await readFile('frontend/android/app/build.gradle', 'utf8')
   assert.equal(release.nativeVersion, nativeVersion)
+  assert.equal(await readFile('frontend/dist-mobile/builtin-checksum.txt', 'utf8'), release.checksum)
   assert.ok(gradle.includes('versionName "' + nativeVersion + '"'))
   const zip = await readFile(dir + release.checksum + '.zip')
   assert.equal(createHash('sha256').update(zip).digest('hex'), release.checksum)

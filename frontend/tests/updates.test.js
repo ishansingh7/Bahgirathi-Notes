@@ -22,6 +22,12 @@ function fixture() {
   return { events, storage, updater }
 }
 const checksum = 'a'.repeat(64)
+test('an APK already shipping the current bundle does not prompt for a restart', async () => {
+  const { updater, storage, events } = fixture()
+  assert.equal(await stage(updater, storage, respond(), checksum), undefined)
+  assert.deepEqual(events, [])
+  assert.ok(await stage(updater, storage, respond(), 'b'.repeat(64)))
+})
 const respond = (release = { nativeVersion, checksum }) =>
   async () => ({ ok: true, json: async () => release })
 
@@ -77,6 +83,22 @@ test('wrong native version, invalid paths and corrupt downloads never activate',
   await stage(updater, storage, respond({ nativeVersion, checksum: '../invalid' }))
   updater.download = async o => ({ ...o, id: 'bad', checksum: 'corrupt' })
   assert.equal(await stage(updater, storage, respond()), undefined)
+  await activate(updater, storage)
+  assert.deepEqual(events, [])
+})
+
+test('new Android versions offer the official APK without staging incompatible code', async () => {
+  const { installerUrl } = await import('../src/updates.js')
+  const { storage, events, updater } = fixture()
+  const major = Number(nativeVersion.split('.')[0])
+  const target = (major + 1) + '.0.0'
+  assert.deepEqual(await stage(updater, storage, respond({
+    nativeVersion: target, checksum, url: 'https://example.invalid/app.apk',
+  })), { installer: target })
+  assert.equal(installerUrl, 'https://bahgirathi-notes-4fc9-chi.vercel.app/downloads/Bhagirathi.apk')
+  for (const version of ['0.9.9', '99.0.0/path', null, 'not-a-version']) {
+    assert.equal(await stage(updater, storage, respond({ nativeVersion: version, checksum })), undefined)
+  }
   await activate(updater, storage)
   assert.deepEqual(events, [])
 })
