@@ -65,13 +65,13 @@ test('Update now restarts only for the verified Android package still on disk', 
 test('a web update waits for next launch and a rollback does not cause a loop', async () => {
   const { storage, events, updater } = fixture()
   assert.equal(await stage(updater, storage, respond()), nativeVersion + '-web.' + checksum)
-  assert.equal(await stage(updater, storage, respond()), undefined)
+  assert.equal(await stage(updater, storage, respond()), nativeVersion + '-web.' + checksum)
   assert.deepEqual(events, [
     'https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/' + checksum + '.zip',
   ])
   await activate(updater, storage)
   assert.equal(events[1], 'pending')
-  assert.equal(await stage(updater, storage, respond()), undefined)
+  await assert.rejects(stage(updater, storage, respond()), /did not start/)
   assert.equal(events.length, 2)
   assert.ok(await stage(updater, storage, respond({ nativeVersion, checksum: 'b'.repeat(64) })))
   assert.equal(events.length, 3)
@@ -80,9 +80,10 @@ test('a web update waits for next launch and a rollback does not cause a loop', 
 test('wrong native version, invalid paths and corrupt downloads never activate', async () => {
   const { storage, events, updater } = fixture()
   await stage(updater, storage, respond({ nativeVersion: '0.1.0', checksum }))
-  await stage(updater, storage, respond({ nativeVersion, checksum: '../invalid' }))
+  await assert.rejects(stage(updater, storage, async () => ({ ok: false })), /unavailable/)
+  await assert.rejects(stage(updater, storage, respond({ nativeVersion, checksum: '../invalid' })), /checksum/)
   updater.download = async o => ({ ...o, id: 'bad', checksum: 'corrupt' })
-  assert.equal(await stage(updater, storage, respond()), undefined)
+  await assert.rejects(stage(updater, storage, respond()), /verification failed/)
   await activate(updater, storage)
   assert.deepEqual(events, [])
 })
@@ -96,8 +97,9 @@ test('new Android versions offer the official APK without staging incompatible c
     nativeVersion: target, checksum, url: 'https://example.invalid/app.apk',
   })), { installer: target })
   assert.equal(installerUrl, 'https://bahgirathi-notes-4fc9-chi.vercel.app/downloads/Bhagirathi.apk')
-  for (const version of ['0.9.9', '99.0.0/path', null, 'not-a-version']) {
-    assert.equal(await stage(updater, storage, respond({ nativeVersion: version, checksum })), undefined)
+  assert.equal(await stage(updater, storage, respond({ nativeVersion: '0.9.9', checksum })), undefined)
+  for (const version of ['99.0.0/path', null, 'not-a-version']) {
+    await assert.rejects(stage(updater, storage, respond({ nativeVersion: version, checksum })), /Invalid release version/)
   }
   await activate(updater, storage)
   assert.deepEqual(events, [])

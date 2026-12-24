@@ -33,7 +33,7 @@ import { owner } from './api'
 import { device } from './deviceReminders'
 import { native, retryStorage, showInstaller } from './platform'
 import Welcome from './Welcome'
-import { applyUpdate, checkForUpdates, installerUrl } from './updates'
+import { applyUpdate, checkAndroidUpdate, checkForUpdates, installerUrl } from './updates'
 import { nativeVersion } from './update-version'
 import { blank, uuid, now } from './local'
 import { fileStore, checksum } from './storage'
@@ -698,6 +698,8 @@ export default function App() {
   const [later, setLater] = useState(false)
   const [updating, setUpdating] = useState(false)
   const [updateFailed, setUpdateFailed] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [checkMessage, setCheckMessage] = useState('')
   const { rows, settings, queue, message, ready, busy } = useNotes()
   const reminders = useReminders(ready)
   const showingReminders = page === 'Reminders'
@@ -711,13 +713,33 @@ export default function App() {
     })
     return () => { listener.then(handle => handle.remove()) }
   }, [])
+  function showRelease(update) {
+    setRelease(update)
+    setLater(false)
+    setUpdateFailed(false)
+    setCheckMessage('')
+  }
   useEffect(() => {
-    if (ready) return checkForUpdates((update) => {
-      setRelease(update)
-      setLater(false)
-      setUpdateFailed(false)
-    })
+    if (ready) return checkForUpdates(showRelease)
   }, [ready])
+  async function checkNow() {
+    setChecking(true)
+    setCheckMessage('')
+    try {
+      const update = release || await checkAndroidUpdate()
+      if (update) {
+        showRelease(update)
+        if (backup || page === 'Account') navigate('All notes')
+        toggle(false)
+      } else {
+        setCheckMessage('Bhagirathi is up to date.')
+      }
+    } catch {
+      setCheckMessage('Couldn’t check for updates. Please try again later.')
+    } finally {
+      setChecking(false)
+    }
+  }
   async function restart() {
     if (!release || busy || editing || updating) return
     setUpdating(true)
@@ -824,7 +846,7 @@ export default function App() {
               <h2>Couldn’t open local notes</h2>
               <p role="alert">Keep the app installed and don’t clear its data. Retry to reopen your notes and reminders.</p>
               <button className="primary" onClick={retryStorage}><RotateCcw /> Retry opening storage</button>
-              {native && <p>Android v{nativeVersion} · <a style={{color:'var(--accent)'}} href={installerUrl}>Download latest APK</a></p>}
+              {native && <p>Android v{nativeVersion}</p>}
               <details>
                 <summary>Technical details</summary>
                 <p>{message}</p>
@@ -882,7 +904,7 @@ export default function App() {
                   <Bell /> Reminders
                   <small>{reminders.items.filter(i => !i.done).length}</small>
                 </button>
-                {owner === 'guest' && (
+                {!native && owner === 'guest' && (
                   <button aria-current={page === 'Account'} onClick={profile}>
                     <CloudCheck />
                     Sign in or create account
@@ -892,19 +914,23 @@ export default function App() {
                   <Cloud />
                   Backup & sync
                 </button>
-                {release && later && (
+                {native && (
+                  <button disabled={checking || updating} onClick={checkNow}>
+                    <Download />
+                    {checking ? 'Checking…' : release ? 'Update available' : 'Check for updates'}
+                  </button>
+                )}
+                {!native && release && later && (
                   <button onClick={() => { setLater(false); navigate('All notes') }}>
                     <Download /> Update available
                   </button>
                 )}
               </nav>
               {native && (
-                <nav aria-label="Android version" className="mobile-app">
+                <div aria-live="polite">
+                  {checkMessage && !release && <div role="status">{checkMessage}</div>}
                   <small>Android v{nativeVersion}</small>
-                  <a className="apk" href={installerUrl}>
-                    <Smartphone size={20} /> Download latest APK <Download size={17} />
-                  </a>
-                </nav>
+                </div>
               )}
               {showInstaller && (
                 <nav aria-label="Mobile app" className="mobile-app">

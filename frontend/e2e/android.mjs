@@ -33,6 +33,8 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
       if (plugin === 'CapacitorUpdater') {
         if (method === 'getBuiltinVersion') return { version: '1.4.1' }
         if (method === 'notifyAppReady') return {}
+        if (method === 'current') return { bundle: { id: 'builtin' } }
+        if (method === 'download') return { ...opts, id: 'ready' }
       }
       if (plugin === 'SecureStorage') {
         const key = opts.prefixedKey
@@ -74,7 +76,7 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
         StorageRecovery: 'retry',
         DeviceReminders: 'sync requestAlerts settings addListener removeListener',
         SecureStorage: 'internalSetItem internalGetItem internalRemoveItem',
-        CapacitorUpdater: 'getBuiltinVersion notifyAppReady',
+        CapacitorUpdater: 'getBuiltinVersion notifyAppReady current download',
         CapacitorSQLite: 'checkConnectionsConsistency createConnection open execute query run beginTransaction commitTransaction rollbackTransaction',
         Filesystem: 'readFile writeFile',
       }
@@ -93,7 +95,9 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
       window.fetch = (url, options) => {
         const target = new URL(url, location.href)
         if (target.pathname.startsWith('/api/')) return fetch(target.pathname + target.search, options)
-        if (target.pathname.endsWith('/latest.json')) return Promise.resolve(new Response(null, { status: 404 }))
+        if (target.pathname.endsWith('/latest.json')) return Promise.resolve(
+          window.testRelease ? Response.json(window.testRelease) : new Response(null, { status: 404 }),
+        )
         if (target.origin === location.origin || target.protocol === 'data:') return fetch(url, options)
         throw Error('Unexpected external request')
       }
@@ -109,6 +113,35 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
     expect(errors).toEqual([])
     console.log('PASS Android SQLite plugin startup failure and safe retry')
     if (!credentials) {
+      await page.route('**/api/health', route => route.fulfill({ json: { ok: true } }))
+      await click('Toggle sidebar')
+      const sidebar = page.locator('aside')
+      await expect(sidebar.getByText('Sign in or create account')).toHaveCount(0)
+      await expect(sidebar.locator('a[href*=".apk"]')).toHaveCount(0)
+      await click('Check for updates')
+      await expect(sidebar.getByText(/try again later/)).toBeVisible()
+      await page.evaluate(async () => {
+        const checksum = await (await fetch('/builtin-checksum.txt')).text()
+        window.testRelease = { nativeVersion: '1.4.1', checksum }
+      })
+      await click('Check for updates')
+      await expect(sidebar.getByText('Bhagirathi is up to date.')).toBeVisible()
+      await page.evaluate(() => { window.testRelease.checksum = 'b'.repeat(64) })
+      await click('Check for updates')
+      await expect(page.getByText('Update ready')).toBeVisible()
+      await click('Later')
+      await click('Toggle sidebar')
+      await click('Update available')
+      await expect(page.getByRole('button', { name: 'Update now' })).toBeVisible()
+      await click('Later')
+      await page.evaluate(() => {
+        localStorage.removeItem('update:staged:1.4.1')
+      })
+      await click('Profile')
+      await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Create account' })).toBeVisible()
+      await click('Back to notes')
+      console.log('PASS Android sidebar, Profile, failed/current/available updates and Later')
       await click('Create a note')
       await page.getByLabel('Note title').fill('After recovery')
       await click('Save note')

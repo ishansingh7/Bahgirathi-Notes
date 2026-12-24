@@ -22,15 +22,16 @@ export async function stage(updater, storage, request, builtinChecksum) {
   const response = await request(source + 'latest.json', {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
   })
-  if (!response.ok) return
+  if (!response.ok) throw new Error('Update service unavailable')
   const release = await response.json()
   const { checksum } = release
   if (typeof checksum !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(checksum)) return
+      !/^[a-f0-9]{64}$/.test(checksum)) throw new Error('Invalid release checksum')
   if (release.nativeVersion !== nativeVersion) {
     // A web bundle cannot install Android permissions or Java plugins.
     const target = release.nativeVersion
-    if (typeof target !== 'string' || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(target)) return
+    if (typeof target !== 'string' || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(target))
+      throw new Error('Invalid release version')
     const installed = nativeVersion.split('.').map(Number)
     const next = target.split('.').map(Number)
     const index = next.findIndex((value, i) => value !== installed[i])
@@ -38,15 +39,18 @@ export async function stage(updater, storage, request, builtinChecksum) {
     return
   }
   const version = nativeVersion + '-web.' + checksum
-  if (pending?.version === version) return
+  if (pending?.version === version) return version
   const { bundle } = await updater.current()
   if ((bundle.id === 'builtin' && checksum === builtinChecksum) ||
-      bundle.version === version || storage.getItem(attempted) === version) {
+      bundle.version === version) {
     if (pending) storage.removeItem(staged)
     return
   }
+  if (storage.getItem(attempted) === version)
+    throw new Error('The previous update did not start')
   const result = await updater.download({ url: source + checksum + '.zip', version, checksum })
-  if (result.checksum !== checksum || result.version !== version) return
+  if (result.checksum !== checksum || result.version !== version)
+    throw new Error('Update verification failed')
   storage.setItem(staged, JSON.stringify({ id: result.id, version }))
   if (pending && pending.id !== result.id && pending.id !== bundle.id)
     await updater.delete({ id: pending.id }).catch(() => {})
@@ -55,6 +59,19 @@ export async function stage(updater, storage, request, builtinChecksum) {
 
 let plugin
 let builtinChecksum
+let inFlight
+
+// The sidebar and automatic checks share a single download.
+export function checkAndroidUpdate() {
+  if (!inFlight) {
+    inFlight = (async () => {
+      if (!plugin || (await plugin.getBuiltinVersion()).version !== nativeVersion)
+        throw new Error('Android updater unavailable')
+      return stage(plugin, localStorage, fetch, builtinChecksum)
+    })().finally(() => { inFlight = undefined })
+  }
+  return inFlight
+}
 export async function beforeLaunch() {
   const { CapacitorUpdater } = await import('@capgo/capacitor-updater')
   plugin = CapacitorUpdater
@@ -102,8 +119,7 @@ export function checkForUpdates(onReady) {
     checking = true
     try {
       if (plugin) {
-        if ((await plugin.getBuiltinVersion()).version === nativeVersion)
-          announce(await stage(plugin, localStorage, fetch, builtinChecksum))
+        announce(await checkAndroidUpdate())
       } else if (registration) {
         await registration.update()
       }
