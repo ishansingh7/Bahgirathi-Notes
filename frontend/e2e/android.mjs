@@ -24,8 +24,9 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
   page.setDefaultTimeout(15000)
   try {
     await page.exposeFunction('bridgeCall', (plugin, method, opts = {}) => {
+      if (plugin === 'DeviceReminders') return { enabled: true, exact: true }
       if (plugin === 'CapacitorUpdater') {
-        if (method === 'getBuiltinVersion') return { version: '1.3.0' }
+        if (method === 'getBuiltinVersion') return { version: '1.4.0' }
         if (method === 'notifyAppReady') return {}
       }
       if (plugin === 'SecureStorage') {
@@ -64,6 +65,7 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
     await page.addInitScript(() => {
       window.androidBridge = {}
       const plugins = {
+        DeviceReminders: 'sync requestAlerts settings addListener removeListener',
         SecureStorage: 'internalSetItem internalGetItem internalRemoveItem',
         CapacitorUpdater: 'getBuiltinVersion notifyAppReady',
         CapacitorSQLite: 'checkConnectionsConsistency createConnection open execute query run beginTransaction commitTransaction rollbackTransaction',
@@ -71,8 +73,9 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
       }
       window.Capacitor = {
         PluginHeaders: Object.entries(plugins).map(([name, methods]) => ({
-          name, methods: methods.split(' ').map(name => ({ name, rtype: 'promise' })),
+          name, methods: methods.split(' ').map(name => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })),
         })),
+        nativeCallback: () => 'listener',
         nativePromise: window.bridgeCall,
       }
       const fetch = window.fetch.bind(window)

@@ -30,7 +30,8 @@ import { useReminders } from './useReminders'
 import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
-import { showInstaller } from './platform'
+import { device } from './deviceReminders'
+import { native, showInstaller } from './platform'
 import Welcome from './Welcome'
 import { applyUpdate, checkForUpdates } from './updates'
 import { blank, uuid, now } from './local'
@@ -700,6 +701,15 @@ export default function App() {
   const reminders = useReminders(ready)
   const showingReminders = page === 'Reminders'
   useEffect(start, [])
+  useEffect(() => {
+    if (!native) return
+    const listener = device.addListener('openReminders', () => {
+      go('Reminders')
+      setSearch('')
+      if (innerWidth <= 760) toggle(false)
+    })
+    return () => { listener.then(handle => handle.remove()) }
+  }, [])
   useEffect(() => {
     if (ready) return checkForUpdates((update) => {
       setRelease(update)

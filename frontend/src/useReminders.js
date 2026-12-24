@@ -1,3 +1,5 @@
+import { native } from './platform'
+import { device, scheduleDeviceReminders } from './deviceReminders'
 import { useEffect, useState } from 'react'
 import { owner } from './api'
 import { transact } from './storage'
@@ -22,6 +24,7 @@ async function notify(items) {
 }
 
 export function useReminders(ready) {
+  const [status, setStatus] = useState(null)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [now, setNow] = useState(Date.now)
@@ -40,14 +43,34 @@ export function useReminders(ready) {
         .catch(() => setError('Could not load reminders.'))
     }
     load()
+    const listener = native && device.addListener('resume', load)
     window.addEventListener('focus', load)
     window.addEventListener('storage', load)
     return () => {
       active = false
+      if (listener) listener.then((handle) => handle.remove())
       window.removeEventListener('focus', load)
       window.removeEventListener('storage', load)
     }
   }, [ready])
+
+  useEffect(() => {
+    if (!native || !data) return
+    let active = true
+    scheduleDeviceReminders(data)
+      ?.then((value) => {
+        if (active) setStatus(value)
+      })
+      .catch(() => {
+        if (active)
+          setError(
+            'Could not schedule Android alerts. Reopen the app to retry.',
+          )
+      })
+    return () => {
+      active = false
+    }
+  }, [data])
 
   async function change(update) {
     try {
@@ -103,7 +126,13 @@ export function useReminders(ready) {
           return { ...item, nextAlert: nextTime(item, now), alerted: true }
         }),
       })).then((ok) => {
-        if (ok && claimed.length && data.alerts && permission() === 'granted')
+        if (
+          !native &&
+          ok &&
+          claimed.length &&
+          data.alerts &&
+          permission() === 'granted'
+        )
           notify(claimed).catch(() =>
             setError('Browser alert failed. Due reminders are shown here.'),
           )
@@ -119,6 +148,7 @@ export function useReminders(ready) {
     due,
     now,
     error,
+    status,
     loaded: !!data,
     alerts: data?.alerts,
     change,

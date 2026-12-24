@@ -1,4 +1,5 @@
-﻿import { apiBase as base, native } from './platform.js'
+import { clearDeviceReminders } from './deviceReminders.js'
+import { apiBase as base, native } from './platform.js'
 let access, refreshing
 export const owner = localStorage.getItem('account') || 'guest'
 export const deviceId = localStorage.getItem('device') || crypto.randomUUID()
@@ -76,6 +77,7 @@ export async function login(username, password, onLogin, { signal, onVerified } 
       'Some guest notes could not be moved. Retry in Backup & sync.',
     )
   }
+  if (native) await clearDeviceReminders()
   localStorage.setItem('account', result.userId)
   location.reload()
 }
@@ -83,6 +85,7 @@ export async function logout(deleted = false) {
   if (!deleted) await api('auth/logout', await credentials())
   if (native) {
     const { SecureStorage } = await secureModule()
+    await clearDeviceReminders()
     await SecureStorage.remove('refresh')
   }
   localStorage.removeItem('account')

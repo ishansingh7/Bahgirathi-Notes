@@ -1,3 +1,5 @@
+import { native } from './platform'
+import { device } from './deviceReminders'
 import { useState } from 'react'
 import { permission } from './useReminders'
 import {
@@ -139,7 +141,7 @@ function Composer({ item, update, close }) {
 }
 
 export default function Reminders({ model, search }) {
-  const { items, due, now, loaded, alerts, change, update } = model
+  const { items, due, now, loaded, alerts, status, change, update } = model
   const [filter, setFilter] = useState('Active')
   const [composer, open] = useState(null)
   const [warning, setWarning] = useState('')
@@ -158,9 +160,28 @@ export default function Reminders({ model, search }) {
     const at = nextTime(i, Math.max(i.at, Date.now()))
     return at ? { ...i, at, alerted: false } : { ...i, done: true }
   }
+  async function settings(exact) {
+    try {
+      await device.settings({ exact })
+    } catch {
+      setWarning('Open Bhagirathi in Android settings to change permissions.')
+    }
+  }
   async function toggleAlerts() {
     setWarning('')
-    if (!alerts && permission() !== 'granted') {
+    if (native && !alerts) {
+      try {
+        if (!(await device.requestAlerts()).enabled) {
+          setWarning(
+            'Allow notifications in Android settings, then enable device alerts.',
+          )
+          return
+        }
+      } catch {
+        setWarning('Could not request notifications. Check Android settings.')
+        return
+      }
+    } else if (!native && !alerts && permission() !== 'granted') {
       try {
         if ((await Notification.requestPermission()) !== 'granted') {
           setWarning(
@@ -187,10 +208,37 @@ export default function Reminders({ model, search }) {
       </div>
       <div className="reminder-info">
         <small>
-          Saved on this device only. Keep the app open for alerts. Missed
-          reminders appear when you return.
+          Saved on this device only.{' '}
+          {native
+            ? 'Device alerts work with the app closed. Android controls sound and vibration.'
+            : 'Keep the app open for alerts. Missed reminders appear when you return.'}
         </small>
-        {permission() && (
+        {native && (
+          <>
+            <button aria-pressed={!!alerts} onClick={toggleAlerts}>
+              <Bell />
+              {alerts ? 'Disable' : 'Enable'} device alerts
+            </button>
+            <button onClick={() => settings(false)}>
+              Notification settings
+            </button>
+            {alerts && status && !status.enabled && (
+              <small>Notifications are blocked in Android settings.</small>
+            )}
+            {alerts && status && !status.exact && (
+              <>
+                <small>
+                  Android may delay alerts. Allow alarms and reminders for
+                  precise timing.
+                </small>
+                <button onClick={() => settings(true)}>
+                  Allow precise alarms
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {!native && permission() && (
           <button aria-pressed={!!alerts} onClick={toggleAlerts}>
             <Bell />
             {alerts ? 'Disable' : 'Enable'} browser alerts

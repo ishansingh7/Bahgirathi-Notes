@@ -60,11 +60,11 @@ Atlas starts empty. Existing accounts and local MongoDB data are not automatical
 
 For phones with Advanced Protection, open the production site in Android Chrome and choose **Add to Home screen** from the browser menu. Select **Install** or **Create shortcut**. The web app uses the website's account and storage. Guest notes in the native app stay in that app.
 
-The signed v1.3.0 installer is available from **Mobile app -> Download Android APK** and /downloads/Bhagirathi.apk. It uses https://bhagirathi-api.onrender.com by default. Sign in with your website account from the sidebar or Profile. You can move guest notes into the account when prompted or keep them local. Check Backup & sync for the last sync time.
+The signed v1.4.0 installer is available from **Mobile app -> Download Android APK** and /downloads/Bhagirathi.apk. It uses https://bhagirathi-api.onrender.com by default. Sign in with your website account from the sidebar or Profile. You can move guest notes into the account when prompted or keep them local. Check Backup & sync for the last sync time.
 
 ### Automatic updates
 
-Users of v1.1 and v1.2 need to update once to v1.3.0. Keep the app installed to preserve local data. Export important guest notes before upgrading.
+Users on earlier versions need to install v1.4.0 once to receive Android reminders while the app is closed. Open Reminders, select Enable device alerts and allow notifications. Use Notification settings for sound and vibration. If shown, Allow precise alarms opens the optional Android timing permission. Without it Android may delay delivery. After force-stopping the app, reopen it to restore scheduling. Keep the app installed to preserve local data. Export important guest notes before upgrading.
 
 Edit shared screens, styles and operations in `frontend/src`. Run `npm.cmd run build` and `npm.cmd run test:deploy` from the repository root. Push to main. Vercel compiles the frontend once and packages the same HTML, CSS and JavaScript for Android. Check https://bahgirathi-notes-4fc9-chi.vercel.app/mobile-updates/latest.json for the native version and ZIP checksum. Only production deployments update this address.
 

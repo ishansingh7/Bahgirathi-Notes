@@ -26,3 +26,21 @@ for (const [repeat, after, expected] of [
     )
   })
 }
+
+test('Android mirror keeps the snooze time and recurrence anchor, excluding completed tasks', async () => {
+  const { deviceItems } = await import('../src/deviceReminders.js')
+  const item = {
+    ...schedule,
+    repeat: 'weekly',
+    id: 'a',
+    text: 'Read',
+    at: at('2028-01-31T09:25'),
+  }
+  const items = [item, { ...item, id: 'b', done: true }]
+  assert.deepEqual(deviceItems({ items, alerts: false }), [])
+  const mirrored = deviceItems({ items, alerts: true })
+  assert.equal(mirrored.length, 1)
+  assert.equal(mirrored[0].start, at('2028-01-31T09:15'))
+  assert.equal(mirrored[0].at, item.at)
+  assert.equal(mirrored[0].id, 'a')
+})
