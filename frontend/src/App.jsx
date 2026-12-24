@@ -31,7 +31,7 @@ import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
 import { device } from './deviceReminders'
-import { native, showInstaller } from './platform'
+import { native, retryStorage, showInstaller } from './platform'
 import Welcome from './Welcome'
 import { applyUpdate, checkForUpdates, installerUrl } from './updates'
 import { nativeVersion } from './update-version'
@@ -814,9 +814,30 @@ export default function App() {
       },
     })
   const Status = settings.enabled ? CloudCheck : HardDrive
+  if (!ready) return (
+    <div className={'app' + (dark ? ' dark' : '')}>
+      <div className="workspace">
+        <main className="empty">
+          <img src={logo} width="84" alt="Bhagirathi" />
+          {message ? (
+            <section aria-label="Storage recovery">
+              <h2>Couldn’t open local notes</h2>
+              <p role="alert">Keep the app installed and don’t clear its data. Retry to reopen your notes and reminders.</p>
+              <button className="primary" onClick={retryStorage}><RotateCcw /> Retry opening storage</button>
+              {native && <p>Android v{nativeVersion} · <a style={{color:'var(--accent)'}} href={installerUrl}>Download latest APK</a></p>}
+              <details>
+                <summary>Technical details</summary>
+                <p>{message}</p>
+              </details>
+            </section>
+          ) : <p>Opening local notes…</p>}
+        </main>
+      </div>
+    </div>
+  )
   return (
     <div className={'app' + (dark ? ' dark' : '')}>
-      {ready && !passwordReset && <Welcome />}
+      {!passwordReset && <Welcome />}
       <Header
         toggleSidebar={() => toggle(!open)}
         showingReminders={showingReminders}
@@ -989,13 +1010,7 @@ export default function App() {
                   </button>
                 )}
               </div>
-              {!ready ? (
-                <p>
-                  {message
-                    ? 'Local storage could not open. Keep the original device data and retry after checking storage access.'
-                    : 'Opening local notes…'}
-                </p>
-              ) : filtered.length ? (
+              {filtered.length ? (
                 <section className={grid ? 'cards' : 'list'}>
                   {filtered.map((r) => (
                     <Card key={r.id} row={r} edit={() => edit(r)} />

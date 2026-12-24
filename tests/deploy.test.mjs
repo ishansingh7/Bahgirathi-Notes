@@ -86,6 +86,13 @@ test('the website links a standalone web app with working icons', async () => {
 
 test('the website ships the signed installer outside the offline cache', async () => {
   const apk = await readFile('mobile/release/Bhagirathi.apk')
+  const { unzipSync } = require('../frontend/node_modules/fflate')
+  const configPath = 'assets/capacitor.config.json'
+  const files = unzipSync(apk, { filter: entry => entry.name === configPath })
+  const config = JSON.parse(Buffer.from(files[configPath]).toString())
+  // Existing SQLite connections use no-encryption. Starting the unrelated
+  // passphrase store can prevent the plugin from loading on restored phones.
+  assert.equal(config.plugins.CapacitorSQLite.androidIsEncryption, false)
   assert.deepEqual(
     await readFile('frontend/dist/downloads/Bhagirathi.apk'),
     apk,

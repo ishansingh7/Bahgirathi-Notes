@@ -3,6 +3,9 @@
   "appName": "Bhagirathi",
   "webDir": "dist-mobile",
   "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": false
+    },
     "CapacitorUpdater": {
       "autoUpdate": false,
       "statsUrl": "",

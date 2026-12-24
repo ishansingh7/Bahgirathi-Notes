@@ -21,12 +21,17 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
   const errors = []
   page.on('pageerror', error => errors.push(error))
   const click = name => page.getByRole('button', { name, exact: true }).click()
+  let sqliteUnavailable = true
   page.setDefaultTimeout(15000)
   try {
     await page.exposeFunction('bridgeCall', (plugin, method, opts = {}) => {
+      if (plugin === 'StorageRecovery' && method === 'retry') {
+        sqliteUnavailable = false
+        return {}
+      }
       if (plugin === 'DeviceReminders') return { enabled: true, exact: true }
       if (plugin === 'CapacitorUpdater') {
-        if (method === 'getBuiltinVersion') return { version: '1.4.0' }
+        if (method === 'getBuiltinVersion') return { version: '1.4.1' }
         if (method === 'notifyAppReady') return {}
       }
       if (plugin === 'SecureStorage') {
@@ -40,6 +45,7 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
         if (method === 'readFile' && files.has(opts.path)) return { data: files.get(opts.path) }
       }
       if (plugin === 'CapacitorSQLite') {
+        if (sqliteUnavailable) throw Error('CapacitorSQLitePlugin: null')
         const name = opts.database
         const db = stores.get(name)
         switch (method) {
@@ -65,6 +71,7 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
     await page.addInitScript(() => {
       window.androidBridge = {}
       const plugins = {
+        StorageRecovery: 'retry',
         DeviceReminders: 'sync requestAlerts settings addListener removeListener',
         SecureStorage: 'internalSetItem internalGetItem internalRemoveItem',
         CapacitorUpdater: 'getBuiltinVersion notifyAppReady',
@@ -76,7 +83,11 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
           name, methods: methods.split(' ').map(name => ({ name, rtype: name === 'addListener' ? 'callback' : 'promise' })),
         })),
         nativeCallback: () => 'listener',
-        nativePromise: window.bridgeCall,
+        nativePromise: async (...args) => {
+          const result = await window.bridgeCall(...args)
+          if (args[0] === 'StorageRecovery') location.reload()
+          return result
+        },
       }
       const fetch = window.fetch.bind(window)
       window.fetch = (url, options) => {
@@ -88,7 +99,29 @@ export async function checkAndroid(browser, apiPort, credentials, web) {
       }
     })
     await page.goto(host)
+    await expect(page.getByRole('heading', { name: 'Couldn’t open local notes' })).toBeVisible()
+    await expect(page.getByText('All notes')).toHaveCount(0)
+    expect(stores.size).toBe(0)
+    await click('Retry opening storage')
     await click('Skip for now')
+    await expect(page.getByText('Create a note')).toBeVisible()
+    expect(stores.size).toBe(1)
+    expect(errors).toEqual([])
+    console.log('PASS Android SQLite plugin startup failure and safe retry')
+    if (!credentials) {
+      await click('Create a note')
+      await page.getByLabel('Note title').fill('After recovery')
+      await click('Save note')
+      await click('Pin')
+      const pin = page.getByRole('button', { name: 'Pin', exact: true })
+      await expect(pin).toHaveAttribute('aria-pressed', 'true')
+      await page.reload()
+      await expect(page.getByText('After recovery')).toBeVisible()
+      await expect(pin).toHaveAttribute('aria-pressed', 'true')
+      expect(errors).toEqual([])
+      console.log('PASS Android SQLite create, pin and reopen after retry')
+      return
+    }
     expect(await page.evaluate(async () =>
       navigator.serviceWorker ? (await navigator.serviceWorker.getRegistrations()).length : 0,
     )).toBe(0)

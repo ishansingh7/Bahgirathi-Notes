@@ -440,12 +440,12 @@ export function start() {
     })
     .catch(report)
   const resume = () => {
-    if (!document.hidden) schedule(200)
+    if (state().ready && !document.hidden) schedule(200)
   }
   window.addEventListener('online', resume)
   document.addEventListener('visibilitychange', resume)
   const poll = setInterval(() => {
-    if (!document.hidden && state().settings.enabled && !failures) sync(false)
+    if (state().ready && !document.hidden && state().settings.enabled && !failures) sync(false)
   }, 60000)
   return () => {
     stopWatching()
