@@ -4,7 +4,7 @@ import logo from '../../assets/logo.png'
 import './Header.css'
 
 function Header({
-  toggleSidebar, search, setSearch, gridView, setGridView,
+  showingReminders, toggleSidebar, search, setSearch, gridView, setGridView,
   darkMode, setDarkMode, onRefresh, onProfile,
 }) {
   const searchInput = useRef(null)
@@ -40,7 +40,7 @@ function Header({
         <Search size={16} aria-hidden="true" />
         <input
           ref={searchInput}
-          aria-label="Search notes"
+          aria-label={showingReminders ? 'Search reminders' : 'Search notes'}
           aria-keyshortcuts="/"
           placeholder="Search notes…"
           value={search}
@@ -63,7 +63,7 @@ function Header({
       </div>
 
       <div className="header-actions">
-        <div className="note-actions">
+        {!showingReminders && <div className="note-actions">
           <button className="icon-btn" aria-label="Refresh notes" title="Refresh notes"
             onClick={onRefresh}>
             <RefreshCw size={20} />
@@ -78,7 +78,7 @@ function Header({
               <List size={19} />
             </button>
           </div>
-        </div>
+        </div>}
 
         <div className="header-right">
           <button className="icon-btn theme-toggle" aria-label={themeLabel}

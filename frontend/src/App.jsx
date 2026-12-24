@@ -1,5 +1,6 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 import {
+  Bell,
   ArrowLeft,
   CalendarDays,
   Check,
@@ -24,6 +25,8 @@ import {
   HardDrive,
   ListChecks,
 } from 'lucide-react'
+import Reminders from './Reminders'
+import { useReminders } from './useReminders'
 import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
@@ -694,6 +697,8 @@ export default function App() {
   const [updating, setUpdating] = useState(false)
   const [updateFailed, setUpdateFailed] = useState(false)
   const { rows, settings, queue, message, ready, busy } = useNotes()
+  const reminders = useReminders(ready)
+  const showingReminders = page === 'Reminders'
   useEffect(start, [])
   useEffect(() => {
     if (ready) return checkForUpdates((update) => {
@@ -803,6 +808,7 @@ export default function App() {
       {ready && !passwordReset && <Welcome />}
       <Header
         toggleSidebar={() => toggle(!open)}
+        showingReminders={showingReminders}
         search={search}
         setSearch={(s) => {
           if (backup || page === 'Account') go('All notes')
@@ -840,6 +846,10 @@ export default function App() {
                     <small>{notes.filter((r) => test(r.data)).length}</small>
                   </button>
                 ))}
+                <button aria-current={showingReminders} onClick={() => navigate('Reminders')}>
+                  <Bell /> Reminders
+                  <small>{reminders.items.filter(i => !i.done).length}</small>
+                </button>
                 {owner === 'guest' && (
                   <button aria-current={page === 'Account'} onClick={profile}>
                     <CloudCheck />
@@ -926,7 +936,16 @@ export default function App() {
             </section>
           )}
           {message && <div role="status">{message}</div>}
-          {page === 'Account' ? (
+          {reminders.error && <div role="alert">{reminders.error}</div>}
+          {!!reminders.due.length && !showingReminders && (
+            <div role="status" className="line">
+              <Bell /> {reminders.due.length} due ? {reminders.due[0].text.slice(0, 90)}
+              <button onClick={() => navigate('Reminders')}>View reminders</button>
+            </div>
+          )}
+          {showingReminders ? (
+            <Reminders model={reminders} search={search} />
+          ) : page === 'Account' ? (
             <Account
               passwordReset={passwordReset}
               back={() => navigate('All notes')}
