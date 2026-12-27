@@ -1,6 +1,12 @@
 ﻿import { useState, useEffect, useRef } from 'react'
 import {
   Bell,
+  CircleUserRound,
+  LayoutGrid,
+  List,
+  Moon,
+  Sun,
+  RefreshCw,
   ArrowLeft,
   CalendarDays,
   Check,
@@ -32,7 +38,6 @@ import Dashboard, { Account } from './Dashboard'
 import { owner } from './api'
 import { device } from './deviceReminders'
 import { native, retryStorage, showInstaller } from './platform'
-import Welcome from './Welcome'
 import { applyUpdate, checkAndroidUpdate, checkForUpdates, installerUrl } from './updates'
 import { nativeVersion } from './update-version'
 import { blank, uuid, now } from './local'
@@ -686,7 +691,19 @@ const passwordReset =
 sessionStorage.removeItem('passwordReset')
 
 export default function App() {
-  const [open, toggle] = useState(() => innerWidth > 760)
+  const [desktop, setDesktop] = useState(() => innerWidth > 760)
+  const [drawerOpen, toggle] = useState(false)
+  const open = desktop || drawerOpen
+  useEffect(() => {
+    const mobile = matchMedia('(max-width: 760px)')
+    function resize() {
+      setDesktop(!mobile.matches)
+      toggle(false)
+    }
+    resize()
+    mobile.addEventListener('change', resize)
+    return () => mobile.removeEventListener('change', resize)
+  }, [])
   const [search, setSearch] = useState('')
   const [fallback, setFallback] = useState({
     grid: localStorage.view !== 'list',
@@ -709,7 +726,7 @@ export default function App() {
     const listener = device.addListener('openReminders', () => {
       go('Reminders')
       setSearch('')
-      if (innerWidth <= 760) toggle(false)
+      toggle(false)
     })
     return () => { listener.then(handle => handle.remove()) }
   }, [])
@@ -816,7 +833,7 @@ export default function App() {
   function navigate(next) {
     go(next)
     setSearch('')
-    if (innerWidth <= 760) toggle(false)
+    toggle(false)
   }
   const cloud = () => navigate('Backup & sync')
   const profile = () => navigate(owner === 'guest' ? 'Account' : 'Backup & sync')
@@ -859,21 +876,15 @@ export default function App() {
   )
   return (
     <div className={'app' + (dark ? ' dark' : '')}>
-      {!passwordReset && <Welcome />}
       <Header
         toggleSidebar={() => toggle(!open)}
+        open={open}
         showingReminders={showingReminders}
         search={search}
         setSearch={(s) => {
           if (backup || page === 'Account') go('All notes')
           setSearch(s)
         }}
-        gridView={grid}
-        setGridView={(v) => appearance(v, dark)}
-        darkMode={dark}
-        setDarkMode={(v) => appearance(grid, v)}
-        onRefresh={() => sync()}
-        onProfile={profile}
       />
       <div className="workspace">
         {open && (
@@ -904,12 +915,9 @@ export default function App() {
                   <Bell /> Reminders
                   <small>{reminders.items.filter(i => !i.done).length}</small>
                 </button>
-                {!native && owner === 'guest' && (
-                  <button aria-current={page === 'Account'} onClick={profile}>
-                    <CloudCheck />
-                    Sign in or create account
-                  </button>
-                )}
+                <button aria-current={page === 'Account'} onClick={profile}>
+                  <CircleUserRound /> Profile
+                </button>
                 <button aria-current={backup} onClick={cloud}>
                   <Cloud />
                   Backup & sync
@@ -925,6 +933,30 @@ export default function App() {
                     <Download /> Update available
                   </button>
                 )}
+              </nav>
+              <nav aria-label="Preferences and actions">
+                {!showingReminders && (
+                  <>
+                    <div className="view-switch" role="group" aria-label="Note layout">
+                      {[[true, LayoutGrid, 'Grid'], [false, List, 'List']].map(([value, Icon, label]) => (
+                        <button key={label} aria-label={label + ' view'} aria-pressed={grid === value}
+                          onClick={() => {
+                            if (grid !== value) appearance(value, dark)
+                            toggle(false)
+                          }}>
+                          <Icon /> {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button onClick={() => { sync(); toggle(false) }}>
+                      <RefreshCw /> Refresh notes
+                    </button>
+                  </>
+                )}
+                <button onClick={() => appearance(grid, !dark)}>
+                  {dark ? <Sun /> : <Moon />}
+                  {dark ? 'Switch to light mode' : 'Switch to dark mode'}
+                </button>
               </nav>
               {native && (
                 <div aria-live="polite">

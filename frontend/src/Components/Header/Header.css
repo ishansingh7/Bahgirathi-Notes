@@ -49,18 +49,9 @@ body {
   box-sizing: border-box;
 }
 
-.header-actions, .header-left, .header-right, .note-actions, .logo, .search-bar {
+.logo, .search-bar {
   display: flex;
   align-items: center;
-}
-
-.header-left {
-  gap: 16px;
-}
-
-.header-actions, .header-right, .note-actions {
-  justify-self: end;
-  gap: 8px;
 }
 
 .logo {
@@ -77,51 +68,20 @@ body {
   border: 1px solid var(--line);
 }
 
-.header .icon-btn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
+.menu-toggle, .clear-search {
   background: transparent;
-  color: inherit;
+  color: var(--accent);
+  border: none;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color .15s, color .15s;
 }
 
-.header .theme-toggle {
+.menu-toggle {
+  display: none;
+  padding: 9px 14px;
   background: var(--tint);
-  color: var(--accent);
-}
-
-.view-switch {
-  display: flex;
-  background: var(--tint);
-  border-radius: 22px;
-  padding: 2px;
-}
-
-.header .view-switch .icon-btn {
-  width: 36px;
-  height: 36px;
-}
-
-.header .view-switch .icon-btn[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--surface);
-}
-
-.header .icon-btn:hover {
-  background: var(--hover);
-  color: var(--accent);
-}
-
-.header .icon-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-radius: 12px;
 }
 
 .search-bar {
@@ -169,11 +129,6 @@ body {
   border-radius: 6px;
 }
 
-.search-bar .icon-btn {
-  width: 32px;
-  height: 32px;
-}
-
 @media (max-width: 760px) {
   .header {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -181,32 +136,12 @@ body {
     padding: 8px 12px;
   }
 
-  .header-left, .logo {
-    gap: 8px;
-  }
-
-  .header-actions {
-    display: contents;
-  }
-
-  .header-right, .note-actions {
-    gap: 0;
-  }
-
-  .header-right {
-    grid-area: 1 / 1 / 2 / -1;
-  }
-
-  .header-left {
-    grid-area: 1 / 1 / 2 / -1;
-    justify-self: start;
-  }
-
-  .note-actions {
-    grid-area: 2 / 2;
+  .menu-toggle {
+    display: block;
   }
 
   .logo {
+    gap: 8px;
     font-size: 30px;
   }
 
@@ -216,7 +151,7 @@ body {
   }
 
   .search-bar {
-    grid-area: 2 / 1;
+    grid-column: 1 / -1;
     min-width: 0;
     max-width: none;
     height: 36px;
@@ -230,9 +165,6 @@ body {
 
   .logo {
     font-size: 26px;
-  }
-
-  .header-left, .logo {
     gap: 4px;
   }
 }

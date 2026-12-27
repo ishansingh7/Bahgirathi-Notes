@@ -64,7 +64,6 @@ export async function login(username, password, onLogin, { signal, onVerified } 
   } else await accept(result)
   if (result.fullName)
     localStorage.setItem('fullName:' + result.userId, result.fullName)
-  sessionStorage.removeItem('welcomed:' + result.userId)
   localStorage.setItem(
     'username:' + result.userId,
     username.trim().toLowerCase(),

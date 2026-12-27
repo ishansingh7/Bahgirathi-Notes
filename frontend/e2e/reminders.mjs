@@ -14,7 +14,6 @@ try {
   })
   page.setDefaultTimeout(5000)
   page.on('pageerror', console.error)
-  await page.addInitScript(() => sessionStorage.setItem('welcomed:guest', '1'))
   await page.addInitScript(() => {
     window.received = []
     window.Notification = class {
@@ -28,7 +27,7 @@ try {
   await page.goto('http://127.0.0.1:4395/')
   const click = (name) => page.getByRole('button', { name }).first().click()
   async function menu() {
-    await click('Toggle sidebar')
+    await click('Menu')
     await click(/^Reminders/)
     await click('Add reminders')
   }

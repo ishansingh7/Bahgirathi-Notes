@@ -22,7 +22,7 @@ try {
     return route.fulfill({ status: 401, json: { error: 'Incorrect username or password.' } })
   })
   await page.goto('http://127.0.0.1:4321/')
-  await click('Skip for now')
+  await click('Menu')
   await click('Profile')
   await page.getByPlaceholder('Username', { exact: true }).fill('test_user')
   await page.getByPlaceholder('Password', { exact: true }).fill('testing-only')

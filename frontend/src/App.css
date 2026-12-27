@@ -104,6 +104,20 @@ nav {
   display: grid;
   gap: 5px;
 }
+.view-switch {
+  display: flex;
+  border-radius: 12px;
+  background: var(--tint);
+}
+.workspace .view-switch button {
+  flex: 1;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px;
+}
+.workspace .view-switch button[aria-pressed='true'] {
+  color: var(--accent);
+}
 nav + nav {
   border-top: 1px solid var(--line);
   padding-top: 20px;
@@ -511,6 +525,9 @@ p {
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
+  .workspace {
+    min-height: calc(100dvh - 100px);
+  }
   aside {
     position: fixed;
     top: 0;
