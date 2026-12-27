@@ -31,6 +31,7 @@ import {
   HardDrive,
   ListChecks,
 } from 'lucide-react'
+import Calendar from './Calendar.jsx'
 import Reminders from './Reminders'
 import { useReminders } from './useReminders'
 import Header from './Components/Header/Header'
@@ -915,6 +916,9 @@ export default function App() {
                   <Bell /> Reminders
                   <small>{reminders.items.filter(i => !i.done).length}</small>
                 </button>
+                <button aria-current={page === 'Calendar'} onClick={() => navigate('Calendar')}>
+                  <CalendarDays /> Calendar
+                </button>
                 <button aria-current={page === 'Account'} onClick={profile}>
                   <CircleUserRound /> Profile
                 </button>
@@ -935,7 +939,7 @@ export default function App() {
                 )}
               </nav>
               <nav aria-label="Preferences and actions">
-                {!showingReminders && (
+                {!showingReminders && page !== 'Calendar' && (
                   <>
                     <div className="view-switch" role="group" aria-label="Note layout">
                       {[[true, LayoutGrid, 'Grid'], [false, List, 'List']].map(([value, Icon, label]) => (
@@ -1047,7 +1051,9 @@ export default function App() {
               <button onClick={() => navigate('Reminders')}>View reminders</button>
             </div>
           )}
-          {showingReminders ? (
+          {page === 'Calendar' ? (
+            <Calendar reminders={reminders} />
+          ) : showingReminders ? (
             <Reminders model={reminders} search={search} />
           ) : page === 'Account' ? (
             <Account

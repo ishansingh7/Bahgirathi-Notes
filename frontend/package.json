@@ -21,6 +21,7 @@
     "@fontsource/great-vibes": "^5.3.1",
     "dexie": "^4.4.7",
     "lucide-react": "^1.94.0",
+    "nepali-date-converter": "^3.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
