@@ -55,7 +55,13 @@ try {
   await page.reload()
   await expect(page.locator('aside')).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.locator('header svg')).toHaveCount(0)
+  await expect(page.locator('.header .wordmark')).toHaveText('Bhagirathi')
+  await expect(page.locator('.header img, .header input')).toHaveCount(0)
+  await expect(page.locator('.menu-toggle svg')).toBeVisible()
+  await click(page, 'Menu')
+  await expect(page.locator('aside')).toBeHidden()
+  await click(page, 'Menu')
+  await expect(page.locator('aside')).toBeVisible()
   async function checkEditor(client) {
     const size = client.viewportSize()
     await expect(client.locator('.editor')).toBeVisible()
@@ -95,7 +101,7 @@ try {
   await page.getByPlaceholder('Start writing…').fill('First version')
   const picker = page.waitForEvent('filechooser')
   await click(page, 'Choose photo')
-  await (await picker).setFiles({
+  const pixel = {
     name: 'pixel.png',
     mimeType: 'image/png',
     buffer: await require('sharp')({
@@ -103,7 +109,8 @@ try {
     })
       .png()
       .toBuffer(),
-  })
+  }
+  await (await picker).setFiles(pixel)
   await page.locator('.sheet .note-backdrop').waitFor()
   await page.locator('.photo-options input').fill('35')
   await page.getByLabel('Background photo').selectOption('')
@@ -255,6 +262,10 @@ try {
   await expect(second.locator('.editor.lilac')).toBeVisible()
   await second.getByLabel('Note title').fill('Automatic backup')
   await second.getByLabel('Note text').fill('New account note')
+  const inlinePicker = second.waitForEvent('filechooser')
+  await click(second, 'Image')
+  await (await inlinePicker).setFiles(pixel)
+  await second.getByLabel('Text above image 1').fill('Photo introduction')
   await click(second, 'Save note')
   await second.locator('.card').getByText('pending').waitFor()
   await second.reload()
@@ -277,7 +288,14 @@ try {
   const saved = await require('./src/models').entities.note.findOne({
     title: 'Automatic backup',
   })
-  expect(saved.data.content).toBe('New account note')
+  expect(saved.data.content).toBe('Photo introduction\nNew account note')
+  expect(saved.data.files[0].afterLine).toBe(0)
+  await page.getByText('Automatic backup', { exact: true }).click()
+  await expect(page.locator('.inline-image img')).toBeVisible()
+  await expect(page.getByLabel('Text above image 1')).toHaveValue('Photo introduction')
+  await expect(page.getByLabel('Note text')).toHaveValue('New account note')
+  await click(page, 'Save note')
+  console.log('PASS inline image position synced from phone to desktop')
   await second.context().setOffline(true)
   await second.reload()
   await second.getByText('New account note').waitFor()

@@ -2,6 +2,7 @@
 const id = z.string().uuid()
 const file = z.object({
   attachmentId: id,
+  afterLine: z.number().int().min(0).max(199999).optional(),
   checksum: z.string().regex(/^[a-f0-9]{64}$/),
   fileName: z.string().max(250),
   mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),

@@ -29,7 +29,7 @@
 }
 .workspace {
   display: flex;
-  min-height: calc(100dvh - 77px);
+  min-height: calc(100dvh - var(--header-height));
 }
 .workspace :is(button, input, select, textarea) {
   font: inherit;
@@ -91,15 +91,52 @@ aside {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  width: 248px;
+  --sidebar-width: 248px;
+  width: var(--sidebar-width);
   padding: 32px 18px 20px;
   border-right: 1px solid var(--line);
   background: var(--paper);
   position: sticky;
-  top: 77px;
-  height: calc(100dvh - 77px);
+  top: var(--header-height);
+  height: calc(100dvh - var(--header-height));
   overflow: auto;
 }
+aside[inert],
+.workspace .scrim[inert] {
+  visibility: hidden;
+}
+aside[inert] {
+  margin-left: calc(-1 * var(--sidebar-width));
+}
+.workspace .scrim[inert] {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  aside {
+    transition: margin-left 240ms ease, transform 240ms ease, visibility 240ms;
+  }
+  .workspace .scrim {
+    transition: opacity 220ms ease, visibility 220ms;
+  }
+  .workspace aside button, .menu-toggle {
+    transition: background-color 160ms, color 160ms, transform 140ms;
+  }
+  .workspace aside button:active, .menu-toggle:active {
+    transform: scale(0.97);
+  }
+  .workspace > main {
+    animation: page-enter 200ms ease-out;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
 nav {
   display: grid;
   gap: 5px;
@@ -373,6 +410,9 @@ p {
   font-size: var(--title-size, calc(var(--note-size) + 5px));
   overflow-wrap: anywhere;
 }
+.workspace .card .open span {
+  white-space: pre-line;
+}
 .workspace .card .open span,
 .workspace .card .task {
   font-size: var(--note-size);
@@ -525,9 +565,6 @@ p {
   overflow-wrap: anywhere;
 }
 @media (max-width: 760px) {
-  .workspace {
-    min-height: calc(100dvh - 100px);
-  }
   aside {
     position: fixed;
     top: 0;
@@ -535,6 +572,10 @@ p {
     left: 0;
     z-index: 1100;
     height: 100dvh;
+  }
+  aside[inert] {
+    margin-left: 0;
+    transform: translateX(-100%);
   }
   .workspace .scrim {
     display: block;

@@ -31,8 +31,9 @@ import {
   HardDrive,
   ListChecks,
 } from 'lucide-react'
-import Calendar from './Calendar.jsx'
+import { readBlocks, writeBlocks, insertImage, removeImage } from './noteImages'
 import Reminders from './Reminders'
+import Calendar from './Calendar.jsx'
 import { useReminders } from './useReminders'
 import Header from './Components/Header/Header'
 import Dashboard, { Account } from './Dashboard'
@@ -82,6 +83,7 @@ function Photo({ file, background = false }) {
   return (
     <button
       className="photo"
+      title={"Download " + file.fileName}
       onClick={async () => {
         try {
           const blob = await download(file)
@@ -176,6 +178,24 @@ function Editor({ row, close }) {
   }, [])
   const asBackground = useRef(false)
   const backdrop = backgroundFile(data)
+  const blocks = readBlocks(data)
+  const attachments = data.files.filter(file => !blocks.some(block => block.file === file))
+  const cursor = useRef(null)
+  const focusAfterUpload = useRef(null)
+  useEffect(() => {
+    if (focusAfterUpload.current === null) return
+    const field = dialog.current.querySelectorAll('.writing textarea')[focusAfterUpload.current]
+    focusAfterUpload.current = null
+    field?.focus({ preventScroll: true })
+    field?.setSelectionRange(0, 0)
+    field?.scrollIntoView({ block: 'nearest' })
+  }, [data.files])
+  function remove(fields) {
+    if (backdrop && !backgroundFile({ ...data, ...fields }))
+      fields.backgroundChecksum = null
+    cursor.current = null
+    patch(fields)
+  }
   async function add(file, background) {
     if (!file) return
     warn('')
@@ -193,19 +213,24 @@ function Editor({ row, close }) {
         throw Error('A note can have up to 20 images.')
       await fileStore(owner, key, file)
       if (reuse) return patch({ backgroundChecksum: key })
-      patch({
-        ...(background && { backgroundChecksum: key }),
-        files: [
-          ...data.files,
-          {
-            attachmentId: uuid(),
-            checksum: key,
-            fileName: file.name.slice(0, 250),
-            mimeType: file.type,
-            fileSize: file.size,
-          },
-        ],
-      })
+      const image = {
+        attachmentId: uuid(),
+        checksum: key,
+        fileName: file.name.slice(0, 250),
+        mimeType: file.type,
+        fileSize: file.size,
+      }
+      if (background)
+        return patch({ backgroundChecksum: key, files: [...data.files, image] })
+      if (data.content.length >= 200000)
+        throw Error('Shorten the note by one character to insert an image.')
+      const last = blocks.length - 1
+      const { index, offset } = last === 0
+        ? { index: 0, offset: 0 }
+        : cursor.current ?? { index: last, offset: blocks[last].text.length }
+      focusAfterUpload.current = index + 1
+      cursor.current = null
+      patch(writeBlocks(insertImage(blocks, image, index, offset), attachments))
     } catch (e) {
       warn(e.message)
     } finally {
@@ -302,28 +327,54 @@ function Editor({ row, close }) {
               value={data.title}
               onChange={(e) => patch({ title: e.target.value })}
             />
-            <textarea
-              aria-label="Note text"
-              placeholder={checklist ? 'One task per line' : 'Start writing…'}
-              maxLength={200000}
-              value={data.content}
-              onChange={(e) => patch({ content: e.target.value })}
-            />
-            {!!data.files.length && (
+            {blocks.map(({ text, file }, index) => (
+              <div className="writing-block" key={file?.attachmentId ?? 'end'}>
+                <textarea
+                  aria-label={file ? 'Text above image ' + (index + 1) : 'Note text'}
+                  placeholder={
+                    checklist ? 'One task per line'
+                      : blocks.length === 1 ? 'Start writing…'
+                      : index === 0 ? 'Write above the image…'
+                      : 'Write below the image…'
+                  }
+                  rows={1}
+                  readOnly={busy}
+                  maxLength={200000 - data.content.length + text.length}
+                  value={text}
+                  onBlur={e => { cursor.current = { index, offset: e.target.selectionStart } }}
+                  onChange={e => {
+                    const value = e.target.value
+                    if (blocks.length === 1) return patch({ content: value })
+                    const updated = blocks.map((block, i) => i === index ? { ...block, text: value } : block)
+                    patch(writeBlocks(updated, attachments))
+                  }}
+                />
+                {file && (
+                  <div className="inline-image">
+                    <Photo file={file} />
+                    <button
+                      className="remove-image"
+                      aria-label={'Remove image ' + (index + 1)}
+                      title="Remove image"
+                      disabled={busy}
+                      onClick={() => remove(writeBlocks(removeImage(blocks, index), attachments))}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+            {!!attachments.length && (
               <div className="attachments">
                 <div className="line">
-                  {data.files.map((f) => (
+                  {attachments.map((f) => (
                     <div key={f.attachmentId}>
                       <Photo file={f} />
                       <button
                         title="Remove image"
                         disabled={busy}
-                        onClick={() => {
-                          const files = data.files.filter((x) => x !== f)
-                          if (backdrop && !backgroundFile({ ...data, files }))
-                            patch({ files, backgroundChecksum: null })
-                          else patch({ files })
-                        }}
+                        onClick={() => remove({ files: data.files.filter(x => x !== f) })}
                       >
                         <X size={16} />
                       </button>
@@ -653,7 +704,7 @@ function Card({ row, edit }) {
         {n.contentType !== 'checklist' && <span>{n.content}</span>}
       </button>
       {n.contentType === 'checklist' &&
-        n.content.split('\n').map((task, i, all) => (
+        n.content.split('\n').map((task, i, all) => task.trim() && (
           <label className="task" key={i}>
             <input
               type="checkbox"
@@ -692,20 +743,16 @@ const passwordReset =
 sessionStorage.removeItem('passwordReset')
 
 export default function App() {
-  const [desktop, setDesktop] = useState(() => innerWidth > 760)
-  const [drawerOpen, toggle] = useState(false)
-  const open = desktop || drawerOpen
+  function closeMobileMenu() {
+    if (matchMedia('(max-width: 760px)').matches) toggle(false)
+  }
+  const [open, toggle] = useState(() => innerWidth > 760)
   useEffect(() => {
     const mobile = matchMedia('(max-width: 760px)')
-    function resize() {
-      setDesktop(!mobile.matches)
-      toggle(false)
-    }
-    resize()
+    const resize = () => toggle(!mobile.matches)
     mobile.addEventListener('change', resize)
     return () => mobile.removeEventListener('change', resize)
   }, [])
-  const [search, setSearch] = useState('')
   const [fallback, setFallback] = useState({
     grid: localStorage.view !== 'list',
     dark: localStorage.theme === 'dark',
@@ -726,8 +773,7 @@ export default function App() {
     if (!native) return
     const listener = device.addListener('openReminders', () => {
       go('Reminders')
-      setSearch('')
-      toggle(false)
+      closeMobileMenu()
     })
     return () => { listener.then(handle => handle.remove()) }
   }, [])
@@ -748,7 +794,7 @@ export default function App() {
       if (update) {
         showRelease(update)
         if (backup || page === 'Account') navigate('All notes')
-        toggle(false)
+        closeMobileMenu()
       } else {
         setCheckMessage('Bhagirathi is up to date.')
       }
@@ -817,14 +863,10 @@ export default function App() {
   const filtered = notes
     .filter(
       ({ data: n }) =>
-        (views.find((v) => v[0] === page)?.[2](n) ??
+        views.find((v) => v[0] === page)?.[2](n) ??
           (!n.deleted &&
             (page === '📁 ' + n.folderId ||
-              n.labels?.some((l) => page === '# ' + l)))) &&
-        [n.title, n.content, n.folderId, ...(n.labels || [])]
-          .join(' ')
-          .toLowerCase()
-          .includes(search.toLowerCase()),
+              n.labels?.some((l) => page === '# ' + l))),
     )
     .sort(
       (a, b) =>
@@ -833,8 +875,7 @@ export default function App() {
     )
   function navigate(next) {
     go(next)
-    setSearch('')
-    toggle(false)
+    closeMobileMenu()
   }
   const cloud = () => navigate('Backup & sync')
   const profile = () => navigate(owner === 'guest' ? 'Account' : 'Backup & sync')
@@ -877,148 +918,136 @@ export default function App() {
   )
   return (
     <div className={'app' + (dark ? ' dark' : '')}>
-      <Header
-        toggleSidebar={() => toggle(!open)}
-        open={open}
-        showingReminders={showingReminders}
-        search={search}
-        setSearch={(s) => {
-          if (backup || page === 'Account') go('All notes')
-          setSearch(s)
-        }}
-      />
+      <Header toggleSidebar={() => toggle(!open)} open={open} />
       <div className="workspace">
-        {open && (
-          <>
-            <button
-              className="scrim"
-              aria-label="Close menu"
-              onClick={() => toggle(false)}
-            />
-            <aside>
-              <button className="primary" onClick={create}>
-                <Plus />
-                New note
+        <button
+          className="scrim"
+          inert={!open}
+          aria-label="Close menu"
+          onClick={closeMobileMenu}
+        />
+        <aside id="sidebar" inert={!open}>
+          <button className="primary" onClick={create}>
+            <Plus />
+            New note
+          </button>
+          <nav>
+            {views.map(([label, Icon, test]) => (
+              <button
+                key={label}
+                aria-current={page === label}
+                onClick={() => navigate(label)}
+              >
+                <Icon />
+                {label}
+                <small>{notes.filter((r) => test(r.data)).length}</small>
               </button>
-              <nav>
-                {views.map(([label, Icon, test]) => (
-                  <button
-                    key={label}
-                    aria-current={page === label}
-                    onClick={() => navigate(label)}
-                  >
-                    <Icon />
-                    {label}
-                    <small>{notes.filter((r) => test(r.data)).length}</small>
-                  </button>
-                ))}
-                <button aria-current={showingReminders} onClick={() => navigate('Reminders')}>
-                  <Bell /> Reminders
-                  <small>{reminders.items.filter(i => !i.done).length}</small>
-                </button>
-                <button aria-current={page === 'Calendar'} onClick={() => navigate('Calendar')}>
-                  <CalendarDays /> Calendar
-                </button>
-                <button aria-current={page === 'Account'} onClick={profile}>
-                  <CircleUserRound /> Profile
-                </button>
-                <button aria-current={backup} onClick={cloud}>
-                  <Cloud />
-                  Backup & sync
-                </button>
-                {native && (
-                  <button disabled={checking || updating} onClick={checkNow}>
-                    <Download />
-                    {checking ? 'Checking…' : release ? 'Update available' : 'Check for updates'}
-                  </button>
-                )}
-                {!native && release && later && (
-                  <button onClick={() => { setLater(false); navigate('All notes') }}>
-                    <Download /> Update available
-                  </button>
-                )}
-              </nav>
-              <nav aria-label="Preferences and actions">
-                {!showingReminders && page !== 'Calendar' && (
-                  <>
-                    <div className="view-switch" role="group" aria-label="Note layout">
-                      {[[true, LayoutGrid, 'Grid'], [false, List, 'List']].map(([value, Icon, label]) => (
-                        <button key={label} aria-label={label + ' view'} aria-pressed={grid === value}
-                          onClick={() => {
-                            if (grid !== value) appearance(value, dark)
-                            toggle(false)
-                          }}>
-                          <Icon /> {label}
-                        </button>
-                      ))}
-                    </div>
-                    <button onClick={() => { sync(); toggle(false) }}>
-                      <RefreshCw /> Refresh notes
-                    </button>
-                  </>
-                )}
-                <button onClick={() => appearance(grid, !dark)}>
-                  {dark ? <Sun /> : <Moon />}
-                  {dark ? 'Switch to light mode' : 'Switch to dark mode'}
-                </button>
-              </nav>
-              {native && (
-                <div aria-live="polite">
-                  {checkMessage && !release && <div role="status">{checkMessage}</div>}
-                  <small>Android v{nativeVersion}</small>
-                </div>
-              )}
-              {showInstaller && (
-                <nav aria-label="Mobile app" className="mobile-app">
-                  <small>Mobile app</small>
-                  <details className="web-install">
-                    <summary>Install the web app</summary>
-                    <p>
-                      On Android, open this site in Chrome. Tap ⋮, then
-                      <strong> Add to Home screen</strong> and choose
-                      <strong> Install</strong> or <strong>Create shortcut</strong>.
-                      You can keep Advanced Protection on.
-                    </p>
-                  </details>
-                  <a className="apk" href="/downloads/Bhagirathi.apk" download>
-                    <Smartphone size={22} aria-hidden="true" />
-                    <span>Download Android APK</span>
-                    <Download size={17} aria-hidden="true" />
-                  </a>
-                </nav>
-              )}
-              {!!groups.length && (
-                <nav>
-                  <small>FOLDERS & LABELS</small>
-                  {groups.map((g) => (
-                    <button
-                      key={g}
-                      aria-current={page === g}
-                      onClick={() => navigate(g)}
-                    >
-                      {g}
+            ))}
+            <button aria-current={showingReminders} onClick={() => navigate('Reminders')}>
+              <Bell /> Reminders
+              <small>{reminders.items.filter(i => !i.done).length}</small>
+            </button>
+            <button aria-current={page === 'Calendar'} onClick={() => navigate('Calendar')}>
+              <CalendarDays /> Calendar
+            </button>
+            <button aria-current={page === 'Account'} onClick={profile}>
+              <CircleUserRound /> Profile
+            </button>
+            <button aria-current={backup} onClick={cloud}>
+              <Cloud />
+              Backup & sync
+            </button>
+            {native && (
+              <button disabled={checking || updating} onClick={checkNow}>
+                <Download />
+                {checking ? 'Checking…' : release ? 'Update available' : 'Check for updates'}
+              </button>
+            )}
+            {!native && release && later && (
+              <button onClick={() => { setLater(false); navigate('All notes') }}>
+                <Download /> Update available
+              </button>
+            )}
+          </nav>
+          <nav aria-label="Preferences and actions">
+            {!showingReminders && page !== 'Calendar' && (
+              <>
+                <div className="view-switch" role="group" aria-label="Note layout">
+                  {[[true, LayoutGrid, 'Grid'], [false, List, 'List']].map(([value, Icon, label]) => (
+                    <button key={label} aria-label={label + ' view'} aria-pressed={grid === value}
+                      onClick={() => {
+                        if (grid !== value) appearance(value, dark)
+                        closeMobileMenu()
+                      }}>
+                      <Icon /> {label}
                     </button>
                   ))}
-                </nav>
-              )}
-              <button className="status" onClick={cloud}>
-                <Status />
-                {!settings.enabled
-                  ? 'Local only'
-                  : !settings.auto
-                    ? 'Auto backup off'
-                    : busy
-                      ? 'Syncing…'
-                      : queue.length
-                        ? queue.length + ' pending'
-                        : settings.lastSync
-                          ? 'Synced'
-                          : 'Sync enabled'}
-              </button>
-            </aside>
-          </>
-        )}
-        <main>
+                </div>
+                <button onClick={() => { sync(); closeMobileMenu() }}>
+                  <RefreshCw /> Refresh notes
+                </button>
+              </>
+            )}
+            <button onClick={() => appearance(grid, !dark)}>
+              {dark ? <Sun /> : <Moon />}
+              {dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            </button>
+          </nav>
+          {native && (
+            <div aria-live="polite">
+              {checkMessage && !release && <div role="status">{checkMessage}</div>}
+              <small>Android v{nativeVersion}</small>
+            </div>
+          )}
+          {showInstaller && (
+            <nav aria-label="Mobile app" className="mobile-app">
+              <small>Mobile app</small>
+              <details className="web-install">
+                <summary>Install the web app</summary>
+                <p>
+                  On Android, open this site in Chrome. Tap ⋮, then
+                  <strong> Add to Home screen</strong> and choose
+                  <strong> Install</strong> or <strong>Create shortcut</strong>.
+                  You can keep Advanced Protection on.
+                </p>
+              </details>
+              <a className="apk" href="/downloads/Bhagirathi.apk" download>
+                <Smartphone size={22} aria-hidden="true" />
+                <span>Download Android APK</span>
+                <Download size={17} aria-hidden="true" />
+              </a>
+            </nav>
+          )}
+          {!!groups.length && (
+            <nav>
+              <small>FOLDERS & LABELS</small>
+              {groups.map((g) => (
+                <button
+                  key={g}
+                  aria-current={page === g}
+                  onClick={() => navigate(g)}
+                >
+                  {g}
+                </button>
+              ))}
+            </nav>
+          )}
+          <button className="status" onClick={cloud}>
+            <Status />
+            {!settings.enabled
+              ? 'Local only'
+              : !settings.auto
+                ? 'Auto backup off'
+                : busy
+                  ? 'Syncing…'
+                  : queue.length
+                    ? queue.length + ' pending'
+                    : settings.lastSync
+                      ? 'Synced'
+                      : 'Sync enabled'}
+          </button>
+        </aside>
+        <main key={page}>
           {release && !later && !editing && !backup && page !== 'Account' && (
             <section className="release-notice" aria-label="App update">
               <div role="status">
@@ -1054,7 +1083,7 @@ export default function App() {
           {page === 'Calendar' ? (
             <Calendar reminders={reminders} />
           ) : showingReminders ? (
-            <Reminders model={reminders} search={search} />
+            <Reminders model={reminders} />
           ) : page === 'Account' ? (
             <Account
               passwordReset={passwordReset}
@@ -1086,13 +1115,11 @@ export default function App() {
                     <NotebookPen strokeWidth={1.15} size={78} />
                   </div>
                   <h2>
-                    {search
-                      ? 'No matching notes'
-                      : page === 'All notes'
+                    {page === 'All notes'
                         ? 'Your first note starts here'
                         : page + ' is empty'}
                   </h2>
-                  {page === 'All notes' && !search && (
+                  {page === 'All notes' && (
                     <>
                       <p>
                         Capture an idea, a list, or a photo. Notes save on this

@@ -140,7 +140,7 @@ function Composer({ item, update, close }) {
   )
 }
 
-export default function Reminders({ model, search }) {
+export default function Reminders({ model }) {
   const { items, due, now, loaded, alerts, status, change, update } = model
   const [filter, setFilter] = useState('Active')
   const [composer, open] = useState(null)
@@ -151,9 +151,7 @@ export default function Reminders({ model, search }) {
     Due: due,
     Completed: items.filter((i) => i.done),
   }
-  const visible = groups[filter]
-    .filter((i) => i.text.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => a.at - b.at)
+  const visible = [...groups[filter]].sort((a, b) => a.at - b.at)
   const modify = (id, fn) =>
     update((all) => all.map((i) => (i.id === id ? fn(i) : i)))
   function finish(i) {
@@ -286,15 +284,13 @@ export default function Reminders({ model, search }) {
             <Bell size={68} strokeWidth={1.2} />
           </div>
           <h2>
-            {search
-              ? 'No matching reminders'
-              : filter === 'Due'
+            {filter === 'Due'
                 ? 'All caught up'
                 : filter === 'Completed'
                   ? 'No completed reminders'
                   : 'What would you like to remember?'}
           </h2>
-          {!search && filter === 'Active' && (
+          {filter === 'Active' && (
             <p>Add a single task or paste 50+ questions, one per line.</p>
           )}
         </div>

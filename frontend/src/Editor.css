@@ -115,13 +115,61 @@ dialog.editor {
   color: var(--muted);
   opacity: 0.75;
 }
+.writing-block {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  margin-top: 14px;
+}
+.writing-block:last-of-type {
+  flex: 1 0 auto;
+}
 .workspace .writing textarea {
-  margin-top: 20px;
+  field-sizing: content;
   resize: none;
-  flex: 1;
-  min-height: 105px;
+  flex: 1 0 auto;
+  min-height: 44px;
   font-size: var(--note-size);
   line-height: 1.8;
+}
+.writing-block:last-of-type textarea {
+  min-height: 105px;
+}
+.inline-image {
+  position: relative;
+  align-self: center;
+  width: min(100%, 680px);
+  border-radius: 16px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.workspace .inline-image .photo {
+  display: flex;
+  width: 100%;
+  min-height: 76px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.editor .inline-image .photo img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: min(42dvh, 440px);
+  object-fit: contain;
+}
+.workspace .inline-image .remove-image {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  color: white;
+  background: #20151caa;
+}
+.workspace .inline-image .remove-image:hover {
+  background: var(--solid);
 }
 .attachments {
   max-height: 150px;
